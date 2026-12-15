@@ -84,7 +84,9 @@ export function applyStyles(element, styles, crossBrowser=false, returnCssStyleD
 	const vendorPrefixes = ['-webkit-', '-moz-', '-ms-', '-o-', '-khtml-'];
 
 	if( crossBrowser ){
-		Object.entries({...styles}).forEach(([cssKey, cssValue]) => {
+		const standardStyles = {...styles};
+
+		Object.entries(standardStyles).forEach(([cssKey, cssValue]) => {
 			vendorPrefixes.forEach(vendorPrefix => {
 				if(cssKey === 'transition'){
 					styles[vendorPrefix+cssKey] = cssValue.replace('transform', `${vendorPrefix}transform`);
@@ -92,6 +94,13 @@ export function applyStyles(element, styles, crossBrowser=false, returnCssStyleD
 					styles[vendorPrefix+cssKey] = cssValue;
 				}
 			});
+		});
+
+		// Engines treat some prefixed properties as aliases of the standard one (setting -webkit-transition sets
+		// transition), so the standard properties move behind their prefixed variants, to be applied last and win.
+		Object.entries(standardStyles).forEach(([cssKey, cssValue]) => {
+			delete styles[cssKey];
+			styles[cssKey] = cssValue;
 		});
 	}
 

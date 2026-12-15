@@ -20,6 +20,21 @@ jobs:
          - run: npm run build
          - run: git status --porcelain && test -z "$(git status --porcelain)"
 
+   # the suite against source/, then against the committed dist/, in the time zone the date tests expect (set by the
+   # scripts); offline, since the request tests bring their own server
+   test:
+      runs-on: ubuntu-latest
+      permissions:
+         contents: read
+      steps:
+         - uses: actions/checkout@v7
+         - uses: actions/setup-node@v7
+           with:
+              node-version: 26.15.x
+         - run: npm ci
+         - run: npm test
+         - run: npm run test-dist
+
    # the hooks stop plain text locally; this only makes a leak that slipped past them loud, it cannot undo it
    handoff:
       runs-on: ubuntu-latest

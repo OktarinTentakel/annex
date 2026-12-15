@@ -2,7 +2,7 @@ import type {ExecutionContext} from 'ava';
 
 import test from 'ava';
 
-import {conversion as _} from './_implementations.ts';
+import * as _ from '#annex/conversion.js';
 
 
 

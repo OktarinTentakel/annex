@@ -2,7 +2,7 @@ import type {ExecutionContext} from 'ava';
 
 import test from 'ava';
 
-import {dates as _} from './_implementations.ts';
+import * as _ from '#annex/dates.js';
 
 
 

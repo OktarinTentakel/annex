@@ -31,8 +31,10 @@ module stands on its own and imports its siblings by relative path with extensio
 - **`dist/`:** minified copies of the modules with source maps, for use without a bundler. Generated and committed,
   since installs from the git URL need it; edit `source/`, never `dist/`.
 - **`test/`:** the AVA suite. Tests are TypeScript, so the sources are imported into a real TypeScript context:
-  this is how type information from the jsdoc is checked and experienced in the IDE. The same tests run against
-  `source/` and `dist/`.
+  this is how type information from the jsdoc is checked and experienced in the IDE. One file per module,
+  `test/<module>.test.ts`, importing it as `#annex/<module>.js`, which the dist run points to `dist/` (see
+  `ava.config.js`), so the same tests cover both. They run in jsdom and offline: the request tests bring their own
+  server.
 - **`docs/`:** the site served by GitHub Pages: the examples, which show what needs a real browser, and the jsdoc
   reference in `docs/documentation/`, generated from the doc blocks.
 

@@ -1,18 +1,18 @@
 import test from 'ava';
 
-let pkg;
-
-if( global.__AVA_SOURCE__ === 'es5-monolith' ){
-	await import(`../../dist/es5-monolith.js`);
-	pkg = global.annex.forms;
-} else {
-	pkg = await import(`../../${global.__AVA_SOURCE__}/forms.js`);
-}
-
-const {
+import {
 	formDataToObject,
 	objectToFormData
-} = pkg;
+} from '#annex/forms.js';
+
+
+
+// a file input without a selection still sends a file, an empty one without a name, as browsers do
+function assertEmptyFile(assert, value){
+	assert.true(value instanceof window.File);
+	assert.is(value.name, '');
+	assert.is(value.size, 0);
+}
 
 
 
@@ -52,16 +52,18 @@ test('formDataToObject', assert => {
 		<input type="file" name="testfile2[]" multiple/>
 	`;
 
-	assert.deepEqual(formDataToObject(eForm), {
+	let {testfile1, testfile2, ...values} = formDataToObject(eForm);
+
+	assert.deepEqual(values, {
 		secret : '666',
 		foo : 'oof',
 		boo : '1',
 		far : '6',
 		bar : '',
 		fooboo : '12',
-		testfile1 : '',
-		testfile2 : ''
 	});
+	assertEmptyFile(assert, testfile1);
+	assertEmptyFile(assert, testfile2);
 
 	eForm.querySelector('[name="foo"]').value = 'boom';
 	eForm.querySelector('[name="boo"][value="1"]').checked = false;
@@ -72,16 +74,18 @@ test('formDataToObject', assert => {
 	eForm.querySelector('[name="bar"]').value = 8;
 	eForm.querySelector('[name="fooboo"][value="11"]').checked = true;
 
-	assert.deepEqual(formDataToObject(eForm), {
+	({testfile1, testfile2, ...values} = formDataToObject(eForm));
+
+	assert.deepEqual(values, {
 		secret : '666',
 		foo : 'boom',
 		boo : ['2', '3'],
 		far : ['4', '6'],
 		bar : '8',
 		fooboo : '11',
-		testfile1 : '',
-		testfile2 : ''
 	});
+	assertEmptyFile(assert, testfile1);
+	assertEmptyFile(assert, testfile2);
 });
 
 

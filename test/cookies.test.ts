@@ -2,7 +2,7 @@ import type {ExecutionContext} from 'ava';
 
 import test from 'ava';
 
-import {cookies as _} from './_implementations.ts';
+import * as _ from '#annex/cookies.js';
 
 
 

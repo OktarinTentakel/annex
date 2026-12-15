@@ -1,15 +1,6 @@
 import test from 'ava';
 
-let pkg;
-
-if( global.__AVA_SOURCE__ === 'es5-monolith' ){
-	await import(`../../dist/es5-monolith.js`);
-	pkg = global.annex.strings;
-} else {
-	pkg = await import(`../../${global.__AVA_SOURCE__}/strings.js`);
-}
-
-const {
+import {
 	replace,
 	truncate,
 	pad,
@@ -21,7 +12,7 @@ const {
 	maskForRegEx,
 	maskForHtml,
 	unmaskFromHtml
-} = pkg;
+} from '#annex/strings.js';
 
 
 

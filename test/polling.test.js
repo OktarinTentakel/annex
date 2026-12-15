@@ -1,23 +1,33 @@
 import test from 'ava';
+import FakeTimers from '@sinonjs/fake-timers';
 
-let pkg;
-
-if( global.__AVA_SOURCE__ === 'es5-monolith' ){
-	await import(`../../dist/es5-monolith.js`);
-	pkg = global.annex.polling;
-} else {
-	pkg = await import(`../../${global.__AVA_SOURCE__}/polling.js`);
-}
-
-const {
+import {
 	poll,
 	unpoll,
 	POLLS
-} = pkg;
+} from '#annex/polling.js';
 
 
 
-test('poll', assert => new Promise(resolve => {
+// Polls run on intervals, and the counts below depend on how they interleave with the steps of each scenario. Real
+// timers drift under load, so the window's timers run on a fake clock, which each test advances by hand: every
+// interval and timeout fires exactly when it is due. The tests share the module's polls and its default loop, so they
+// run one after the other, and "unpoll" picks up where "poll" leaves off.
+let clock;
+
+test.before(() => {
+	clock = FakeTimers.withGlobal(window).install({
+		toFake : ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+	});
+});
+
+test.after.always(() => {
+	clock.uninstall();
+});
+
+
+
+test.serial('poll', assert => new Promise(resolve => {
 	let
 		foo = 0,
 		bar = 0,
@@ -91,11 +101,13 @@ test('poll', assert => new Promise(resolve => {
 		assert.is(bar, 4);
 		resolve();
 	}, 2000);
+
+	clock.tick(2000);
 }));
 
 
 
-test('unpoll', assert => new Promise(resolve => {
+test.serial('unpoll', assert => new Promise(resolve => {
 	let
 		foo = 0,
 		bar = false,
@@ -146,4 +158,6 @@ test('unpoll', assert => new Promise(resolve => {
 		assert.is(Object.keys(POLLS.activePolls).length, 0);
 		resolve();
 	}, 2000);
+
+	clock.tick(2000);
 }));

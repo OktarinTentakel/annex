@@ -1,19 +1,10 @@
 import test from 'ava';
 
-let pkg;
-
-if( global.__AVA_SOURCE__ === 'es5-monolith' ){
-	await import(`../../dist/es5-monolith.js`);
-	pkg = global.annex.random;
-} else {
-	pkg = await import(`../../${global.__AVA_SOURCE__}/random.js`);
-}
-
-const {
+import {
 	randomNumber,
 	randomUuid,
 	randomUserCode
-} = pkg;
+} from '#annex/random.js';
 
 
 
@@ -137,10 +128,25 @@ function getRandomValues(buf){
 	return buf;
 }
 
-test('randomUuid', assert => {
-	let implementations, i;
+// runs the checks with the window's own crypto, with a stand-in built on Node's crypto, and without any crypto,
+// where the functions fall back to Math.random; window.crypto only has a getter, so it is redefined, then restored
+function forEachCrypto(fChecks){
+	const nativeCrypto = Object.getOwnPropertyDescriptor(window, 'crypto');
 
-	for( implementations = 0; implementations < 2; implementations++ ){
+	try {
+		[window.crypto, {getRandomValues}, undefined].forEach(crypto => {
+			Object.defineProperty(window, 'crypto', {configurable : true, get : () => crypto});
+			fChecks();
+		});
+	} finally {
+		Object.defineProperty(window, 'crypto', nativeCrypto);
+	}
+}
+
+test('randomUuid', assert => {
+	forEachCrypto(() => {
+		let i;
+
 		for( i = 0; i < 100; i++ ){
 			assert.regex(randomUuid(), /[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}/);
 		}
@@ -148,19 +154,15 @@ test('randomUuid', assert => {
 		for( i = 0; i < 100; i++ ){
 			assert.regex(randomUuid(false), /[0-9a-f]{32}/);
 		}
-
-		window.crypto = {getRandomValues};
-	}
-
-	window.crypto = undefined;
+	});
 });
 
 
 
 test('randomUserCode', assert => {
-	let implementations, i;
+	forEachCrypto(() => {
+		let i;
 
-	for( implementations = 0; implementations < 2; implementations++ ){
 		for( i = 0; i < 100; i++ ){
 			assert.regex(randomUserCode(), /[ACDEFGHKLMNPQRSTUVWXYZ23456789]{8,12}/);
 		}
@@ -168,9 +170,5 @@ test('randomUserCode', assert => {
 		for( i = 0; i < 100; i++ ){
 			assert.regex(randomUserCode('0123456789ABCDEF', 10, 10, '='), /[0-9A-F=]{10}/);
 		}
-
-		window.crypto = {getRandomValues};
-	}
-
-	window.crypto = undefined;
+	});
 });

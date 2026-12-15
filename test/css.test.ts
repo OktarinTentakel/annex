@@ -2,7 +2,7 @@ import type {ExecutionContext} from 'ava';
 
 import test from 'ava';
 
-import {css as _} from './_implementations.ts';
+import * as _ from '#annex/css.js';
 
 
 

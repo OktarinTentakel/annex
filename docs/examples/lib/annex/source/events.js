@@ -707,6 +707,25 @@ function resolvePostMessageTarget(target, method){
 
 
 /*
+ * Reduces a given origin to the form browsers report in a message event's origin: scheme, host and port, without
+ * path or trailing slash, so "https://foobar.com/" and "https://foobar.com/path" both become "https://foobar.com".
+ * The wildcard "*" stays as it is, and so does anything that is no parsable URL, which then simply never matches.
+ *
+ * @private
+ */
+function normalizePostMessageOrigin(origin){
+	if( !hasValue(origin) || (origin === '*') ) return origin;
+
+	try {
+		return new globalThis.URL(origin).origin;
+	} catch {
+		return origin;
+	}
+}
+
+
+
+/*
  * Default handling for post messages for a window.
  *
  * @private
@@ -715,7 +734,7 @@ function windowPostMessageHandler(e){
 	const
 		target = e.currentTarget,
 		targetPostMessages = POST_MESSAGE_MAP.get(target),
-		origin = !isEmpty(e.origin) ? e.origin : (!!window.__AVA_ENV__ ? window.location.href : null),
+		origin = !isEmpty(e.origin) ? e.origin : null,
 		messageType = e.data?.type
 	;
 
@@ -1616,7 +1635,7 @@ export function onDomReady(callback){
  * which means, that not every javascript object is transferable without losses.
  *
  * @param {Window|HTMLIFrameElement} target - window/iframe to register the handler to (iframes are automatically resolved to the contentWindow)
- * @param {String} origin - the origin the received post message has to have, for the handler to get executed (defaults to "*", if receiving a nullish value)
+ * @param {String} origin - the origin the received post message has to have, for the handler to get executed (defaults to "*", if receiving a nullish value); a URL counts by its origin only, so "https://foobar.com/path/" matches messages from "https://foobar.com"
  * @param {String} messageType - the type/name the post message has to have, for the handler to get executed (will be checked using the key "type" in the message's payload)
  * @param {Function} handler - the handler to execute, if a post message, matching all conditions, is received
  * @throws error if target is not usable
@@ -1636,7 +1655,7 @@ export function onPostMessage(target, origin, messageType, handler){
 	const __methodName__ = 'onPostMessage';
 
 	target = resolvePostMessageTarget(target, __methodName__);
-	origin = orDefault(origin, '*', 'str');
+	origin = normalizePostMessageOrigin(orDefault(origin, '*', 'str'));
 	messageType = `${messageType}`;
 
 	assert(isFunction(handler), `${MODULE_NAME}:${__methodName__} | handler is not a function`);
@@ -1701,7 +1720,7 @@ export function offPostMessage(target, origin=null, messageType=null, handler=nu
 	const __methodName__ = 'offPostMessage';
 
 	target = resolvePostMessageTarget(target, __methodName__);
-	origin = orDefault(origin, null, 'str');
+	origin = normalizePostMessageOrigin(orDefault(origin, null, 'str'));
 	messageType = orDefault(messageType, null, 'str');
 	tryNativeRemoval = orDefault(tryNativeRemoval, true, 'bool');
 

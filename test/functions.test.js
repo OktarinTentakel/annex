@@ -1,20 +1,11 @@
 import test from 'ava';
 
-let pkg;
-
-if( global.__AVA_SOURCE__ === 'es5-monolith' ){
-	await import(`../../dist/es5-monolith.js`);
-	pkg = global.annex.functions;
-} else {
-	pkg = await import(`../../${global.__AVA_SOURCE__}/functions.js`);
-}
-
-const {
+import {
 	throttle,
 	debounce,
 	defer,
 	kwargs
-} = pkg;
+} from '#annex/functions.js';
 
 
 

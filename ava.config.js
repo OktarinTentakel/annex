@@ -1,45 +1,32 @@
-let topic = '*';
-
-process.argv.slice(2).forEach(arg => {
-	const
-		argParts = arg.split('='),
-		argName = argParts[0],
-		argValue = argParts[1]
-	;
-
-	switch( argName ){
-		case 'topic':
-		case '--topic':
-			if( !!argValue ){
-				topic = `${argValue}`;
-			}
-		break;
-	}
-});
+/**
+ * ~AVA CONFIG~
+ *
+ * The suite runs against source/ or, with SOURCE=dist, against the minified dist/. The tests import the library as
+ * #annex/<module>.js (package.json's imports), and the condition annex-dist points that to dist/, so the same tests
+ * cover both without knowing which one they get.
+ *
+ * Single modules run by naming their files: `ava test/strings.test.*` (`make run-tests TOPIC=strings`).
+ *
+ * @file
+ **/
 
 
 
-const SOURCE = process.env.SOURCE ?? 'source';
+const
+	SOURCE = (process.env.SOURCE === 'dist') ? 'dist' : 'source',
+	NODE_ARGUMENTS = (SOURCE === 'dist') ? ['--conditions=annex-dist'] : []
+;
+
 console.log(`> testing "${SOURCE}"`);
 
 
 
 export default {
-	files : [
-		['arrays', 'basic', 'conversion', 'cookies', 'css', 'dates'].includes(topic)
-			? `./test/annex/${topic}.ts`
-			: `./test/annex/${topic}.js`
-	],
-	environmentVariables : {
-		SOURCE
-	},
-	require : [
-		'./test/helpers/setup-browserenv.js',
-	],
+	files : ['test/*.test.{ts,js}'],
+	require : ['./test/setup-dom.ts'],
+	nodeArguments : NODE_ARGUMENTS,
 	verbose : true,
 	timeout : '60s',
-	extensions : {
-		js : true,
-		ts : 'module',
-	},
-}
+	// Node runs the TypeScript tests itself, stripping their types
+	extensions : ['js', 'ts'],
+};

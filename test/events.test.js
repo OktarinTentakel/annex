@@ -1,15 +1,6 @@
 import test from 'ava';
 
-let pkg;
-
-if( global.__AVA_SOURCE__ === 'es5-monolith' ){
-	await import(`../../dist/es5-monolith.js`);
-	pkg = global.annex.events;
-} else {
-	pkg = await import(`../../${global.__AVA_SOURCE__}/events.js`);
-}
-
-const {
+import {
 	EVENT_MAP,
 	on,
 	off,
@@ -23,7 +14,7 @@ const {
 	onPostMessage,
 	offPostMessage,
 	emitPostMessage
-} = pkg;
+} from '#annex/events.js';
 
 
 
@@ -92,7 +83,9 @@ test.serial('on', assert => {
 	});
 	removers = removers.concat(documentBodyRemover);
 
-	// 7 executions (two clicks should not bubble, due to stopPropagation)
+	// 5 executions: the crash on foo, both clicks on baz at foo and at its delegation, none for the clicks on bar,
+	// since a capturing listener on the target itself runs first, and its stopPropagation also skips the target's
+	// non-capturing listeners (as browsers do since the DOM spec settled the order at the target)
 	removers = removers.concat(on([foo, foo, 'button', bar], ['click', 'crash'], () => {
 		eventsFiredCount++;
 	}));
@@ -107,7 +100,7 @@ test.serial('on', assert => {
 	bar.click();
 	baz.click();
 
-	assert.is(eventsFiredCount, 1 + 2 + 0 + 1 + 1 + 2 + 7);
+	assert.is(eventsFiredCount, 1 + 2 + 0 + 1 + 1 + 2 + 5);
 
 	assert.is(EVENT_MAP.size, 3);
 	documentBodyRemover();

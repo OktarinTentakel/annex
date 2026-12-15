@@ -140,11 +140,11 @@ compile: build build-docs run-tests ## builds, documents and tests in one go, be
 
 ###[ CHECKS ]###########################################################################################################
 
-# TOPIC picks a single module's tests, e.g. `make run-tests TOPIC=strings`
+# TOPIC picks a single module's tests, e.g. `make run-tests TOPIC=strings`, by passing AVA the module's test file
 .PHONY: run-tests
 run-tests: $(DEPENDENCIES) ## runs the tests against source/, then against dist/ (TOPIC=strings for one module)
-	$(RUN_AS_HOST_USER) $(SERVICE) npm run --silent test -- $(if $(TOPIC),--topic=$(TOPIC))
-	$(RUN_AS_HOST_USER) $(SERVICE) npm run --silent test-dist -- $(if $(TOPIC),--topic=$(TOPIC))
+	$(RUN_AS_HOST_USER) $(SERVICE) npm run --silent test -- $(if $(TOPIC),'test/$(TOPIC).test.*')
+	$(RUN_AS_HOST_USER) $(SERVICE) npm run --silent test-dist -- $(if $(TOPIC),'test/$(TOPIC).test.*')
 
 .PHONY: lint
 lint: $(DEPENDENCIES) ## checks source/ and the build scripts with ESLint

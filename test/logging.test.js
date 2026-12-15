@@ -1,22 +1,13 @@
 import test from 'ava';
 
-let pkg;
-
-if( global.__AVA_SOURCE__ === 'es5-monolith' ){
-	await import(`../../dist/es5-monolith.js`);
-	pkg = global.annex.logging;
-} else {
-	pkg = await import(`../../${global.__AVA_SOURCE__}/logging.js`);
-}
-
-const {
+import {
 	log,
 	warn,
 	err,
 	xlog,
 	LOG_LEVEL,
 	TRY_TO_LOG_TO_PARENT
-} = pkg;
+} from '#annex/logging.js';
 
 
 

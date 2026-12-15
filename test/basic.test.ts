@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {dirname, join} from 'node:path';
 import test from 'ava';
 
-import {basic as _} from './_implementations.ts';
+import * as _ from '#annex/basic.js';
 
 
 
@@ -13,7 +13,7 @@ const
 	__filename:string = fileURLToPath(import.meta.url),
 	__dirname:string = dirname(__filename),
 	exampleSVG:string = readFileSync(
-		join(__dirname, '..', 'assets', 'img', 'example.svg'),
+		join(__dirname, 'assets', 'img', 'example.svg'),
 		'utf8'
 	)
 ;

@@ -1,15 +1,6 @@
 import test from 'ava';
 
-let pkg;
-
-if( global.__AVA_SOURCE__ === 'es5-monolith' ){
-	await import(`../../dist/es5-monolith.js`);
-	pkg = global.annex.elements;
-} else {
-	pkg = await import(`../../${global.__AVA_SOURCE__}/elements.js`);
-}
-
-const {
+import {
 	createNode,
 	insertNode,
 	replaceNode,
@@ -23,7 +14,7 @@ const {
 	findOne,
 	findTextNodes,
 	prime
-} = pkg;
+} from '#annex/elements.js';
 
 
 

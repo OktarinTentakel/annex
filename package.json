@@ -45,6 +45,13 @@
 		"./package.json" : "./package.json",
 		"./*" : "./*"
 	},
+	"__comment_on_imports" : "the tests import the library as #annex/strings.js, which resolves to source/ and, under the condition annex-dist (set by the test-dist run), to dist/; TypeScript always reads source/, so the types are the jsdoc's either way",
+	"imports" : {
+		"#annex/*" : {
+			"annex-dist" : "./dist/*",
+			"default" : "./source/*"
+		}
+	},
 	"directories" : {
 		"docs" : "./docs/documentation",
 		"examples" : "./docs/examples",
@@ -79,9 +86,10 @@
 
 	"devDependencies" : {
 		"@eslint/js" : "~10.0.1",
+		"@sinonjs/fake-timers" : "~15.5.0",
+		"@types/jsdom" : "~30.0.0",
 		"@types/node" : "~26.6.12",
-		"ava" : "~6.4.1",
-		"browser-env" : "~3.3.0",
+		"ava" : "~8.6.0",
 		"browser-sync" : "~3.0.4",
 		"cors" : "~2.8.6",
 		"eslint" : "~10.0.0",
@@ -89,6 +97,7 @@
 		"express" : "~5.2.1",
 		"globals" : "~17.15.0",
 		"jsdoc" : "~4.0.5",
+		"jsdom" : "~31.3.0",
 		"tasuku" : "~2.3.0",
 		"terser" : "~5.51.4",
 		"typescript" : "~7.0.2",

@@ -3,30 +3,66 @@ import test from 'ava';
 import express from 'express';
 import cors from 'cors';
 
-let pkg;
-
-if( global.__AVA_SOURCE__ === 'es5-monolith' ){
-	await import(`../../dist/es5-monolith.js`);
-	pkg = global.annex.requests;
-} else {
-	pkg = await import(`../../${global.__AVA_SOURCE__}/requests.js`);
-}
-
-const {
+import {
 	createFetchRequest,
 	createJsonRequest,
 	RestfulJsonClient,
 	createJsRequest,
 	createCssRequest,
 	createHtmlRequest
-} = pkg;
+} from '#annex/requests.js';
+
+
+
+// every response waits a little, so requests with {timeout : 1} reliably time out, even against a local server
+const RESPONSE_DELAY_MS = 50;
+
+// the test server's address, set when it listens, on a free port the system picks
+let baseUrl;
+
+
+
+// a small stand-in for a JSON REST API: posts with numeric ids, which answers writes without storing anything
+function createPost(id, data={}){
+	return {
+		userId : 1,
+		id,
+		title : `post ${id}`,
+		body : `the text of post ${id}`,
+		...data,
+	};
+}
 
 
 
 test.before(assert => {
 	return new Promise(resolve => {
 		const server = express();
-		server.use(cors());
+
+		server.use((request, response, fNext) => {
+			setTimeout(fNext, RESPONSE_DELAY_MS);
+		});
+		// the page's origin echoed back, since requests with credentials are refused an allowed origin of "*"
+		server.use(cors({origin : true, credentials : true}));
+		// any body counts as JSON, also one sent without a content type
+		server.use(express.json({type : () => true}));
+
+		server.get('/posts/:id', (request, response) => {
+			response.json(createPost(parseInt(request.params.id, 10)));
+		});
+		server.post('/posts', (request, response) => {
+			response.status(201).json({...request.body, id : 101});
+		});
+		server.put('/posts/:id', (request, response) => {
+			response.json({...request.body, id : parseInt(request.params.id, 10)});
+		});
+		server.patch('/posts/:id', (request, response) => {
+			response.json(createPost(parseInt(request.params.id, 10), request.body));
+		});
+		server.delete('/posts/:id', (request, response) => {
+			response.json({});
+		});
+
 		server.use(express.static(
 			path.resolve(process.cwd(), './test/assets'),
 			{
@@ -37,7 +73,11 @@ test.before(assert => {
 				}
 			}
 		));
-		assert.context.server = server.listen(3000, () => { resolve(); });
+
+		assert.context.server = server.listen(0, '127.0.0.1', () => {
+			baseUrl = `http://127.0.0.1:${assert.context.server.address().port}`;
+			resolve();
+		});
 	});
 });
 
@@ -65,7 +105,7 @@ test.serial('createFetchRequest', assert => {
 		}
 
 		try {
-			createFetchRequest('https://jsonplaceholder.typicode.com/posts/1').execute()
+			createFetchRequest(`${baseUrl}/posts/1`).execute()
 				.then(response => {
 					return response.json();
 				})
@@ -78,7 +118,7 @@ test.serial('createFetchRequest', assert => {
 				})
 			;
 
-			createFetchRequest('https://jsonplaceholder.typicode.com/posts/1', {timeout : 1}).execute()
+			createFetchRequest(`${baseUrl}/posts/1`, {timeout : 1}).execute()
 				.then(response => {
 					return response.json();
 				})
@@ -94,7 +134,7 @@ test.serial('createFetchRequest', assert => {
 				})
 			;
 
-			createFetchRequest('https://jsonplaceholder.typicode.com/posts', {
+			createFetchRequest(`${baseUrl}/posts`, {
 				method : 'POST',
 				body : JSON.stringify({
 					title : 'foo',
@@ -118,7 +158,7 @@ test.serial('createFetchRequest', assert => {
 				})
 			;
 
-			createFetchRequest('https://jsonplaceholder.typicode.com/posts', {
+			createFetchRequest(`${baseUrl}/posts`, {
 				method : 'POST',
 				body : JSON.stringify({
 					title : 'foo',
@@ -142,7 +182,7 @@ test.serial('createFetchRequest', assert => {
 				})
 			;
 
-			createFetchRequest('https://jsonplaceholder.typicode.com/posts/1', {
+			createFetchRequest(`${baseUrl}/posts/1`, {
 				method : 'PATCH',
 				body : JSON.stringify({
 					title : 'foo',
@@ -163,7 +203,7 @@ test.serial('createFetchRequest', assert => {
 				})
 			;
 
-			createFetchRequest('https://jsonplaceholder.typicode.com/posts/1', {
+			createFetchRequest(`${baseUrl}/posts/1`, {
 				method : 'DELETE'
 			}).execute()
 				.then(response => {
@@ -178,7 +218,7 @@ test.serial('createFetchRequest', assert => {
 				})
 			;
 
-			createFetchRequest('https://jsonplaceholder.typicode.com/posts/1').execute()
+			createFetchRequest(`${baseUrl}/posts/1`).execute()
 				.then(response => {
 					return response.text();
 				})
@@ -192,7 +232,7 @@ test.serial('createFetchRequest', assert => {
 			;
 
 
-			createFetchRequest('http://localhost:3000/img/annex.png').execute()
+			createFetchRequest(`${baseUrl}/img/annex.png`).execute()
 				.then(response => {
 					assert.true(response.ok);
 					assert.is(response.status, 200);
@@ -208,7 +248,7 @@ test.serial('createFetchRequest', assert => {
 				})
 			;
 
-			createFetchRequest('http://localhost:3000/img/404.png').execute()
+			createFetchRequest(`${baseUrl}/img/404.png`).execute()
 				.then(response => {
 					assert.false(response.ok);
 					assert.is(response.status, 404);
@@ -247,7 +287,7 @@ test.serial('createJsonRequest', assert => {
 		}
 
 		try {
-			createJsonRequest('https://jsonplaceholder.typicode.com/posts/1')
+			createJsonRequest(`${baseUrl}/posts/1`)
 				.execute()
 				.then(json => {
 					assert.is(typeof json, 'object');
@@ -259,7 +299,7 @@ test.serial('createJsonRequest', assert => {
 				})
 			;
 
-			createJsonRequest('https://jsonplaceholder.typicode.com/posts/1', {timeout : 1})
+			createJsonRequest(`${baseUrl}/posts/1`, {timeout : 1})
 				.execute()
 				.then(() => {
 					end(new Error('should have timed out'));
@@ -273,14 +313,14 @@ test.serial('createJsonRequest', assert => {
 				})
 			;
 
-			createJsonRequest('https://jsonplaceholder.typicode.com/posts/2')
+			createJsonRequest(`${baseUrl}/posts/2`)
 				.execute('element', document.body, 'request-2')
 				.then(jsonElement => {
 					assert.is(jsonElement.type, 'application/json');
 					assert.is(Object.prototype.toString.call(jsonElement).slice(8, -1), 'HTMLScriptElement');
 					assert.true(document.body.querySelectorAll('[data-id="request-2"]').length > 0);
 
-					createJsonRequest('https://jsonplaceholder.typicode.com/posts/3')
+					createJsonRequest(`${baseUrl}/posts/3`)
 						.execute('raw', {element : document.body, position : 'prepend'}, 'request-3')
 						.then(rawJson => {
 							const element = document.body.querySelector('[data-id="request-3"]');
@@ -289,7 +329,7 @@ test.serial('createJsonRequest', assert => {
 							assert.true(document.body.querySelectorAll('[data-id="request-3"]').length > 0);
 							assert.is(element.nextElementSibling.getAttribute('data-id'), 'request-2');
 
-							createJsonRequest('https://jsonplaceholder.typicode.com/posts/4')
+							createJsonRequest(`${baseUrl}/posts/4`)
 								.execute(null, {element, position : 'beforebegin'}, 'request-4')
 								.then(json => {
 									assert.is(typeof json, 'object');
@@ -340,10 +380,10 @@ test.serial('RestfulJsonClient', assert => {
 		}
 
 		try {
-			const client = new RestfulJsonClient('https://jsonplaceholder.typicode.com', {credentials : 'include'});
+			const client = new RestfulJsonClient(baseUrl, {credentials : 'include'});
 
 			let config = client.getConfig();
-			assert.is(config.url.toString(), 'https://jsonplaceholder.typicode.com/');
+			assert.is(config.url.toString(), `${baseUrl}/`);
 			assert.is(config.url.search, '');
 			assert.is(config.params.toString(), '');
 			assert.is(config.options.credentials, 'include');
@@ -398,7 +438,7 @@ test.serial('RestfulJsonClient', assert => {
 			);
 			assert.is(
 				config.url.toString(),
-				'https://jsonplaceholder.typicode.com/posts?foo=1&foo=2&foo=%5Bobject+Object%5D&bar=1990-01-31T02%3A30%3A00.000Z&q=ipsum&foo=4'
+				`${baseUrl}/posts?foo=1&foo=2&foo=%5Bobject+Object%5D&bar=1990-01-31T02%3A30%3A00.000Z&q=ipsum&foo=4`
 			);
 
             client
@@ -419,7 +459,7 @@ test.serial('RestfulJsonClient', assert => {
 
             config = client.getConfig();
             assert.is(config.params.toString(), '');
-            assert.is(config.url.toString(), 'https://jsonplaceholder.typicode.com/posts/1/');
+            assert.is(config.url.toString(), `${baseUrl}/posts/1/`);
             assert.deepEqual(config.data, {
                 title : 'foo',
                 body : 'bar',
@@ -486,7 +526,7 @@ test.serial('createJsRequest', assert => {
 		try {
 			let now = new Date();
 
-			createJsRequest('http://localhost:3000/js/requests-test.js')
+			createJsRequest(`${baseUrl}/js/requests-test.js`)
 				.execute()
 				.then(jsElement => {
 					assert.is(jsElement.tagName.toLowerCase(), 'script');
@@ -498,7 +538,7 @@ test.serial('createJsRequest', assert => {
 				})
 			;
 
-			createJsRequest('http://localhost:3000/js/requests-test.js', {timeout : 1})
+			createJsRequest(`${baseUrl}/js/requests-test.js`, {timeout : 1})
 				.execute()
 				.then(() => {
 					end(new Error('should have timed out'));
@@ -512,7 +552,7 @@ test.serial('createJsRequest', assert => {
 				})
 			;
 
-			createJsRequest('http://localhost:3000/js/requests-test.js')
+			createJsRequest(`${baseUrl}/js/requests-test.js`)
 				.execute(null, document.body, 'request-2')
 				.then(jsElement => {
 					assert.is(jsElement.tagName.toLowerCase(), 'script');
@@ -523,7 +563,7 @@ test.serial('createJsRequest', assert => {
 					assert.true(now.getTime() < window.TEST_DYNAMIC_LOADING_LAST_EXECUTION.getTime());
 					now = window.TEST_DYNAMIC_LOADING_LAST_EXECUTION;
 
-					createJsRequest('http://localhost:3000/js/requests-test.js')
+					createJsRequest(`${baseUrl}/js/requests-test.js`)
 						.execute('raw', {element : document.body, position : 'prepend'}, 'request-3')
 						.then(rawJs => {
 							const element = document.body.querySelector('[data-id="request-3"]');
@@ -535,7 +575,7 @@ test.serial('createJsRequest', assert => {
 							assert.true(now.getTime() < window.TEST_DYNAMIC_LOADING_LAST_EXECUTION.getTime());
 							now = window.TEST_DYNAMIC_LOADING_LAST_EXECUTION;
 
-							createJsRequest('http://localhost:3000/js/requests-test.js')
+							createJsRequest(`${baseUrl}/js/requests-test.js`)
 								.execute('sourced-element', {element, position : 'beforebegin'}, 'request-4', true)
 								.then(jsElement => {
 									assert.is(jsElement.tagName.toLowerCase(), 'script');
@@ -595,7 +635,7 @@ test.serial('createCssRequest', assert => {
 		}
 
 		try {
-			createCssRequest('http://localhost:3000/css/requests-test.css')
+			createCssRequest(`${baseUrl}/css/requests-test.css`)
 				.execute()
 				.then(cssElement => {
 					assert.is(cssElement.tagName.toLowerCase(), 'style');
@@ -607,7 +647,7 @@ test.serial('createCssRequest', assert => {
 				})
 			;
 
-			createCssRequest('http://localhost:3000/css/requests-test.css', {timeout : 1})
+			createCssRequest(`${baseUrl}/css/requests-test.css`, {timeout : 1})
 				.execute()
 				.then(() => {
 					end(new Error('should have timed out'));
@@ -621,7 +661,7 @@ test.serial('createCssRequest', assert => {
 				})
 			;
 
-			createCssRequest('http://localhost:3000/css/requests-test.css')
+			createCssRequest(`${baseUrl}/css/requests-test.css`)
 				.execute(null, document.body, 'request-2')
 				.then(cssElement => {
 					assert.is(cssElement.tagName.toLowerCase(), 'style');
@@ -629,7 +669,7 @@ test.serial('createCssRequest', assert => {
 					assert.true(document.body.querySelectorAll('[data-id="request-2"]').length > 0);
 					assert.is(cssElement.textContent, 'h3 {color: pink;}\n');
 
-					createCssRequest('http://localhost:3000/css/requests-test.css')
+					createCssRequest(`${baseUrl}/css/requests-test.css`)
 						.execute('raw', {element : document.body, position : 'prepend'}, 'request-3')
 						.then(rawCss => {
 							const element = document.body.querySelector('[data-id="request-3"]');
@@ -638,7 +678,7 @@ test.serial('createCssRequest', assert => {
 							assert.is(element.nextElementSibling.getAttribute('data-id'), 'request-2');
 							assert.is(rawCss, 'h3 {color: pink;}\n');
 
-							createCssRequest('http://localhost:3000/css/requests-test.css')
+							createCssRequest(`${baseUrl}/css/requests-test.css`)
 								.execute('sourced-element', {element, position : 'beforebegin'}, 'request-4', 'screen', true)
 								.then(cssElement => {
 									assert.is(cssElement.tagName.toLowerCase(), 'link');
@@ -700,7 +740,7 @@ test.serial('createHtmlRequest', assert => {
 		}
 
 		try {
-			createHtmlRequest('http://localhost:3000/html/requests-test-1.html')
+			createHtmlRequest(`${baseUrl}/html/requests-test-1.html`)
 				.execute('raw', null, 'request-1')
 				.then(rawHtml => {
 					assert.true(rawHtml.startsWith('<!DOCTYPE html>'));
@@ -711,7 +751,7 @@ test.serial('createHtmlRequest', assert => {
 				})
 			;
 
-			createHtmlRequest('http://localhost:3000/html/requests-test-1.html', {timeout : 1})
+			createHtmlRequest(`${baseUrl}/html/requests-test-1.html`, {timeout : 1})
 				.execute('raw', null, 'request-1')
 				.then(() => {
 					end(new Error('should have timed out'));
@@ -725,7 +765,7 @@ test.serial('createHtmlRequest', assert => {
 				})
 			;
 
-			createHtmlRequest('http://localhost:3000/html/requests-test-1.html')
+			createHtmlRequest(`${baseUrl}/html/requests-test-1.html`)
 				.execute()
 				.then(htmlElement => {
 					assert.is(htmlElement.tagName.toLowerCase(), 'html');
@@ -737,7 +777,7 @@ test.serial('createHtmlRequest', assert => {
 				})
 			;
 
-			createHtmlRequest('http://localhost:3000/html/requests-test-1.html')
+			createHtmlRequest(`${baseUrl}/html/requests-test-1.html`)
 				.execute(null, document.body, 'request-3', 'body > main > h1')
 				.then(htmlElement => {
 					assert.is(htmlElement.tagName.toLowerCase(), 'h1');
@@ -745,7 +785,7 @@ test.serial('createHtmlRequest', assert => {
 					assert.true(document.body.querySelectorAll('[data-id="request-3"]').length > 0);
 					assert.is(htmlElement.outerHTML, '<h1 data-id="request-3">Lorem Ipsum</h1>');
 
-					createHtmlRequest('http://localhost:3000/html/requests-test-1.html')
+					createHtmlRequest(`${baseUrl}/html/requests-test-1.html`)
 						.execute('raw', {element : document.body, position : 'prepend'}, 'request-4', 'h1 ~ p', true)
 						.then(rawHtml => {
 							const element = document.body.querySelectorAll('[data-id="request-4"]')[1];
@@ -754,7 +794,7 @@ test.serial('createHtmlRequest', assert => {
 							assert.is(element.nextElementSibling.getAttribute('data-id'), 'request-3');
 							assert.is(rawHtml, '<p>dolor sit amet</p><p>foobar baz foo</p>');
 
-							createHtmlRequest('http://localhost:3000/html/requests-test-2.html')
+							createHtmlRequest(`${baseUrl}/html/requests-test-2.html`)
 								.execute('element', {element, position : 'beforebegin'}, 'request-5')
 								.then(htmlElements => {
 									assert.is(htmlElements[0].tagName.toLowerCase(), 'h1');

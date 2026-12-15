@@ -1,17 +1,9 @@
 {
 	"name" : "@oktarintentakel/annex",
-	"version" : "0.1.19-beta",
-	"author" : "Sebastian Schlapkohl",
 	"description" : "Unit-tested and semantically packaged standard solutions for everyday frontend tasks and syntax streamlining for those ugly darks corners of JS.",
+	"author" : "Sebastian Schlapkohl",
+	"version" : "0.1.19-beta",
 	"license" : "MIT",
-	"repository" : {
-		"type" : "git",
-		"url" : "git+https://github.com/OktarinTentakel/annex.git"
-	},
-	"publishConfig": {
-		"registry": "https://npm.pkg.github.com"
-	},
-	"private" : false,
 	"keywords" : [
 		"frontend helpers",
 		"basic type checks",
@@ -30,53 +22,77 @@
 		"better logging",
 		"cookie handling"
 	],
-
+	"repository" : {
+		"type" : "git",
+		"url" : "git+https://github.com/OktarinTentakel/annex.git"
+	},
+	"private" : false,
 	"type" : "module",
 	"sideEffects" : false,
+
+	"files" : [
+		"source",
+		"dist",
+		"LICENSE.md",
+		"README.md"
+	],
+	"__comment_on_exports" : "consumers deep-import single modules, also without extension through their bundler (annex/source/strings), which a bare ./* would no longer resolve",
+	"exports" : {
+		"./source/*.js" : "./source/*.js",
+		"./source/*" : "./source/*.js",
+		"./dist/*.js" : "./dist/*.js",
+		"./dist/*" : "./dist/*.js",
+		"./package.json" : "./package.json",
+		"./*" : "./*"
+	},
 	"directories" : {
 		"docs" : "./docs/documentation",
 		"examples" : "./docs/examples",
 		"test" : "./test"
 	},
+	"publishConfig" : {
+		"registry" : "https://npm.pkg.github.com"
+	},
 
-	"//@browserslist" : "only relevant for building the ES5 monolith",
-	"browserslist" : ["IE >= 11"],
+	"__comment_on_browserslist" : "the soft compatibility target of source/ and dist/, nothing transpiles for it; features beyond it need a reason",
+	"browserslist" : [
+		"Chrome >= 110",
+		"ChromeAndroid >= 110",
+		"Android >= 110",
+		"Edge >= 110",
+		"Safari >= 16",
+		"iOS >= 16",
+		"Firefox >= 110",
+		"Opera >= 100"
+	],
 
+	"__comment_on_scripts" : "FORCE_COLOR keeps colours where stdout is no terminal, as under `docker compose up`; start takes its arguments from the environment (compose sets them) and restarts itself when tasks.js or its modules change, sources are rebuilt by tasks.js's own watcher; the tests run in a fixed time zone, which the date tests expect",
 	"scripts" : {
-		"build" : "yarn install; gulp --color build",
-		"test" : "yarn install; TZ=Australia/Darwin ava --color",
-		"test-dist" : "yarn install; TZ=Australia/Darwin SOURCE=dist ava --color",
-		"test-es5-monolith" : "yarn install; TZ=Australia/Darwin SOURCE=es5-monolith ava --color",
-		"documentation" : "yarn install; gulp --color documentation",
-		"examples": "yarn install; gulp --color examples"
+		"start" : "FORCE_COLOR=1 node --watch --watch-preserve-output tasks.js --task=start --host=$HOST --port=$PORT --public-port=$PUBLIC_PORT --protocol=$PROTOCOL",
+		"build" : "FORCE_COLOR=1 node tasks.js --task=build",
+		"docs" : "FORCE_COLOR=1 node tasks.js --task=docs",
+		"test" : "TZ=Australia/Darwin ava",
+		"test-dist" : "TZ=Australia/Darwin SOURCE=dist ava",
+		"lint" : "eslint source tasks tasks.js *.config.js",
+		"check-types" : "tsc --project tsconfig.json"
 	},
 
 	"devDependencies" : {
+		"@eslint/js" : "~10.0.1",
+		"@types/node" : "~26.6.12",
 		"ava" : "~6.4.1",
-		"@babel/core" : "~7.28.6",
-		"@babel/preset-env" : "~7.28.6",
-		"@eslint/js" : "^10.0.1",
 		"browser-env" : "~3.3.0",
-		"core-js" : "~3.48.0",
-		"cors" : "^2.8.6",
-		"eslint" : "^10.0.0",
-		"eslint-plugin-html" : "^8.1.4",
-		"express" : "^5.2.1",
-		"gulp" : "^5.0.1",
-		"gulp-connect" : "^5.7.0",
-		"gulp-inject-string" : "^1.1.2",
-		"gulp-shell" : "^0.8.0",
-		"gulp-sourcemaps" : "^3.0.0",
-		"gulp-terser" : "^2.1.0",
-		"jsdoc" : "^4.0.5",
-		"natives" : "^1.1.6",
-		"rollup" : "^4.56.0",
-		"@rollup/plugin-babel" : "^6.1.0",
-		"@rollup/plugin-commonjs" : "^29.0.0",
-		"@rollup/plugin-node-resolve" : "^16.0.3",
-		"@rollup/plugin-terser" : "^0.4.4",
-		"rollup-plugin-includepaths" : "^0.2.4",
-		"st" : "^3.0.3",
-		"yargs" : "^18.0.0"
+		"browser-sync" : "~3.0.4",
+		"cors" : "~2.8.6",
+		"eslint" : "~10.0.0",
+		"eslint-plugin-html" : "~8.1.4",
+		"express" : "~5.2.1",
+		"globals" : "~17.15.0",
+		"jsdoc" : "~4.0.5",
+		"tasuku" : "~2.3.0",
+		"terser" : "~5.51.4",
+		"typescript" : "~7.0.2",
+		"watcher" : "~2.3.1",
+		"yargs" : "~18.0.0"
 	}
 }

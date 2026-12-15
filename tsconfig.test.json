@@ -6,7 +6,8 @@
 		"rewriteRelativeImportExtensions" : true,
 		"erasableSyntaxOnly" : true,
 		"verbatimModuleSyntax" : true,
-		"allowJs" : true
+		"allowJs" : true,
+		"types" : ["node"]
 	},
 	"include" : ["./test/**/*.ts"]
 }

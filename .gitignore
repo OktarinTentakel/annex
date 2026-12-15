@@ -1,4 +1,5 @@
 .DS_Store
 .idea/
-.gitconfig
 node_modules/
+# local experiments, never committed
+local/

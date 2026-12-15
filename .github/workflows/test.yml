@@ -5,6 +5,21 @@ on:
    pull_request:
 
 jobs:
+   # dist/ and the examples' copies of the library are committed, since git installs and Pages need them: a fresh build
+   # must leave them exactly as they are
+   build:
+      runs-on: ubuntu-latest
+      permissions:
+         contents: read
+      steps:
+         - uses: actions/checkout@v7
+         - uses: actions/setup-node@v7
+           with:
+              node-version: 26.15.x
+         - run: npm ci
+         - run: npm run build
+         - run: git status --porcelain && test -z "$(git status --porcelain)"
+
    # the hooks stop plain text locally; this only makes a leak that slipped past them loud, it cannot undo it
    handoff:
       runs-on: ubuntu-latest

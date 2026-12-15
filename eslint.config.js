@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import globals from 'globals';
 import html from 'eslint-plugin-html';
 
 
@@ -9,6 +10,8 @@ export default [
 		languageOptions : {
 			ecmaVersion : 2023,
 			sourceType : 'module',
+			// deliberately narrow and read-only: every other global the library touches shows up as no-undef, which
+			// keeps track of the places still to move to globalThis (window.x -> globalThis.x)
 			globals : {
 				globalThis : 'readonly',
 				console : 'readonly',
@@ -23,6 +26,15 @@ export default [
 			'no-loop-func' : 'off',
 			'no-console' : 'off',
 			'no-extra-boolean-cast' : 'off',
+		},
+	},
+	// the build and the configs run in Node and are no library code, so they get Node's globals in full
+	{
+		files : ['tasks.js', 'tasks/**/*.js', '*.config.js'],
+		languageOptions : {
+			globals : {
+				...globals.node,
+			},
 		},
 	},
 	{

@@ -1,7 +1,7 @@
 Agents
 ======
 
-Guidance for coding agents (and humans who like checklists) working on annex. Read `readme.md` for what annex is and
+Guidance for coding agents (and humans who like checklists) working on annex. Read `README.md` for what annex is and
 `HANDOFF.md` for where things stand.
 
 
@@ -41,10 +41,20 @@ module stands on its own and imports its siblings by relative path with extensio
 Commands
 --------
 
-Everything that runs Node runs in Docker through `make`; `make` alone lists all targets.
+Everything that runs Node runs in Docker through `make`; `make` alone lists all targets. The build itself is
+`tasks.js` with its modules in `tasks/`, run by tasuku; npm scripts and make targets only call it.
 
-- **`make enable-hooks`:** activates the git hooks in `.githooks/` (see Handoff). Run it once per clone.
+- **`make setup`:** a dev environment from scratch: hooks, image, dependencies, test run. Once per clone.
+- **`make start`:** serves `docs/` with live reload, rebuilding `dist/` and the reference on every change to
+  `source/` (`PORT=8443` if 443 is taken; the certificate is self-signed).
+- **`make build`, `make build-docs`:** `dist/` (with the examples' copies), the jsdoc reference.
+- **`make run-tests`:** the suite against `source/`, then `dist/`; `TOPIC=strings` for one module.
+- **`make lint`, `make check-types`:** ESLint, and TypeScript over the tests (and through them the jsdoc).
+- **`make compile`:** build, reference and tests, before every commit.
+- **`make upgrade`:** updates within the ranges, only to releases at least 48 hours old.
 - **`make check-handoff`:** verifies `HANDOFF.md` is encrypted, staged and in every commit of the current branch.
+
+Never let npm edit `package.json` (it rewrites the file's layout): change it by hand, let npm update only the lock.
 
 Commit on the host, never inside the container: git-crypt lives on the host, and its filter is required, so commits in
 the container fail.
@@ -61,6 +71,8 @@ Rules for Changes
 - **Doc blocks are complete:** what and why, every parameter with type, optionality and default (defaults matching the
   code), what is thrown, what is returned, `@see` for related functions, examples that actually run.
 - **Every module stands alone:** no dependencies outside the library, no peer dependencies, no side effects on import.
+- **Globals through `globalThis`:** ESLint knows only a few read-only globals for `source/` on purpose, so every other
+  one (`window`, `document`, …) shows as `no-undef` and marks a place to move to `globalThis`. Never widen that list.
 - **Errors are loud and named:** `Module:function | what went wrong`, built from `MODULE_NAME` and `__methodName__`.
 - **Tests come with every change** to `source/`: normal use, edge cases, expected failures. Tests are read and edited
   by humans, so keep them plain and structured. Coverage never shrinks.

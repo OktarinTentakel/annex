@@ -2,139 +2,218 @@
 /*!
  * Module Animation
  */
+import { Deferred } from './basic.js';
+export type TypeDef_EasingFunction = (t: number) => number;
 /**
  * @namespace Animation:EasingFunctions
  */
 /**
- * A collection of all basic easing functions to be used in animations.
- * All functions here take a float parameter between 0 and 1 and return a mapped value between 0 and 1.
+ * An easing: maps the progress of an animation in time to the progress of the animated value, both running from 0 at
+ * the start to 1 at the end.
  *
- * Taken from: https://gist.github.com/gre/1650294
+ * @callback TypeDef_EasingFunction
+ * @param {number} t - the animation's progress in time, from 0 to 1
+ * @returns {number} the animated value's progress, 0 for a t of 0 and 1 for a t of 1
  *
- * Available functions:
- * - linear
- * - easeInQuad
- * - easeOutQuad
- * - easeInOutQuad
- * - easeInCubic
- * - easeOutCubic
- * - easeInOutCubic
- * - easeInQuart
- * - easeOutQuart
- * - easeInOutQuart
- * - easeInQuint
- * - easeOutQuint
- * - easeInOutQuint
+ * @memberof Animation
+ */
+/**
+ * The basic easings for scripted animations: linear, and the polynomial ones of degree two to five (quad, cubic,
+ * quart, quint), each accelerating from zero speed ("in"), decelerating to zero speed ("out"), or accelerating until
+ * halfway, then decelerating ("inOut").
+ *
+ * Taken from [gre's easing functions](https://gist.github.com/gre/1650294).
  *
  * @memberof Animation:EasingFunctions
  * @alias EasingFunctions
+ * @see scrollTo
  * @example
- * scrollTo(window, 1000, 0, EasingFunctions.easeInOutQuint);
+ * EasingFunctions.easeInQuad(0.5);
+ * //=> 0.25
+ *
+ * EasingFunctions.easeInOutCubic(0.25);
+ * //=> 0.0625
+ *
+ * // functions taking an easing by name, such as scrollTo, accept the keys
+ * scrollTo(window, 1000, 0, 'easeInOutQuint');
  */
 export declare const EasingFunctions: {
-    linear: (t: any) => any;
-    easeInQuad: (t: any) => number;
-    easeOutQuad: (t: any) => number;
-    easeInOutQuad: (t: any) => number;
-    easeInCubic: (t: any) => number;
-    easeOutCubic: (t: any) => number;
-    easeInOutCubic: (t: any) => number;
-    easeInQuart: (t: any) => number;
-    easeOutQuart: (t: any) => number;
-    easeInOutQuart: (t: any) => number;
-    easeInQuint: (t: any) => number;
-    easeOutQuint: (t: any) => number;
-    easeInOutQuint: (t: any) => number;
+    /**
+     * Constant speed, no easing.
+     *
+     * @type {TypeDef_EasingFunction}
+     * @memberof Animation:EasingFunctions
+     */
+    linear: TypeDef_EasingFunction;
+    /**
+     * Quadratic, accelerating from zero speed.
+     *
+     * @type {TypeDef_EasingFunction}
+     * @memberof Animation:EasingFunctions
+     */
+    easeInQuad: TypeDef_EasingFunction;
+    /**
+     * Quadratic, decelerating to zero speed.
+     *
+     * @type {TypeDef_EasingFunction}
+     * @memberof Animation:EasingFunctions
+     */
+    easeOutQuad: TypeDef_EasingFunction;
+    /**
+     * Quadratic, accelerating until halfway, then decelerating.
+     *
+     * @type {TypeDef_EasingFunction}
+     * @memberof Animation:EasingFunctions
+     */
+    easeInOutQuad: TypeDef_EasingFunction;
+    /**
+     * Cubic, accelerating from zero speed.
+     *
+     * @type {TypeDef_EasingFunction}
+     * @memberof Animation:EasingFunctions
+     */
+    easeInCubic: TypeDef_EasingFunction;
+    /**
+     * Cubic, decelerating to zero speed.
+     *
+     * @type {TypeDef_EasingFunction}
+     * @memberof Animation:EasingFunctions
+     */
+    easeOutCubic: TypeDef_EasingFunction;
+    /**
+     * Cubic, accelerating until halfway, then decelerating.
+     *
+     * @type {TypeDef_EasingFunction}
+     * @memberof Animation:EasingFunctions
+     */
+    easeInOutCubic: TypeDef_EasingFunction;
+    /**
+     * Quartic, accelerating from zero speed.
+     *
+     * @type {TypeDef_EasingFunction}
+     * @memberof Animation:EasingFunctions
+     */
+    easeInQuart: TypeDef_EasingFunction;
+    /**
+     * Quartic, decelerating to zero speed.
+     *
+     * @type {TypeDef_EasingFunction}
+     * @memberof Animation:EasingFunctions
+     */
+    easeOutQuart: TypeDef_EasingFunction;
+    /**
+     * Quartic, accelerating until halfway, then decelerating.
+     *
+     * @type {TypeDef_EasingFunction}
+     * @memberof Animation:EasingFunctions
+     */
+    easeInOutQuart: TypeDef_EasingFunction;
+    /**
+     * Quintic, accelerating from zero speed.
+     *
+     * @type {TypeDef_EasingFunction}
+     * @memberof Animation:EasingFunctions
+     */
+    easeInQuint: TypeDef_EasingFunction;
+    /**
+     * Quintic, decelerating to zero speed.
+     *
+     * @type {TypeDef_EasingFunction}
+     * @memberof Animation:EasingFunctions
+     */
+    easeOutQuint: TypeDef_EasingFunction;
+    /**
+     * Quintic, accelerating until halfway, then decelerating.
+     *
+     * @type {TypeDef_EasingFunction}
+     * @memberof Animation:EasingFunctions
+     */
+    easeInOutQuint: TypeDef_EasingFunction;
 };
 export type TypeDef_ClassChanges = {
     /**
-     * - CSS class names to add to the element,
-     * separated by whitespace or as an array
+     * - class names to add, separated by whitespace, or an array of such
+     * strings
      */
-    add?: (string | null) | Array<string>;
+    add?: (string | Array<string>) | null;
     /**
-     * - CSS class names to remove from the element,
-     * separated by whitespace or as an array
+     * - class names to remove, separated by whitespace, or an array of such
+     * strings
      */
-    remove?: (string | null) | Array<string>;
+    remove?: (string | Array<string>) | null;
 };
 /**
  * @namespace Animation:transition
  */
 /**
+ * The classes a transition removes from and adds to an element.
+ *
  * @typedef {Object} TypeDef_ClassChanges
  *
- * @property {?string|Array.<string>} [add] - CSS class names to add to the element,
- *   separated by whitespace or as an array
- * @property {?string|Array.<string>} [remove] - CSS class names to remove from the element,
- *   separated by whitespace or as an array
+ * @property {?(string|Array.<string>)} [add] - class names to add, separated by whitespace, or an array of such
+ *   strings
+ * @property {?(string|Array.<string>)} [remove] - class names to remove, separated by whitespace, or an array of such
+ *   strings
  *
  * @memberof Animation
  */
 /**
- * This method offers the possibility to apply CSS transitions via classes and/or styles and wait for the transition
- * to finish, which results in the resolution of a Deferred.
+ * Applies class and style changes to an element and waits for the CSS transitions they start: the returned Deferred
+ * resolves with the element once the last of them has ended.
  *
- * In general, this method remedies the pain of having to manage transitions manually in JS, entering precise ms for
- * timers waiting on conclusion of transitions.
+ * This spares timers with durations copied from the stylesheet. Once the changes have been painted, the element's
+ * computed `transition-property`, `transition-duration` and `transition-delay` tell how long each property
+ * transitions, and the Deferred waits for the longest delay plus duration, then for the next repaint. Without any
+ * transition, it resolves within a few frames.
  *
- * The general principle of this is the parsing of transition CSS attributes, which may contain transition
- * timings (transition and transition-duration) and looks for the longest currently running transition.
- * Values are excepted as milliseconds or seconds (int or float notation).
+ * Why not wait for `transitionend`? It fires once per transitioned property, bubbles up from transitioning children,
+ * and never fires for a transition that does not start, as when the value does not change, or that is interrupted.
+ * Waiting for the computed timings settles exactly once, whatever happens. For a single, simple transition, the
+ * native events are the leaner choice.
  *
- * Why would you do this if there is something like the `animationend` event, you ask? Well, the problem is, that,
- * if the animation is interrupted or never finishes for any other reason, the event never fires. For that, there is
- * the `animationcancel` event, but that is not really robustly supported at the moment. So, in cases of complex
- * style changes, where we definitively want to have a callback when the animation has been (or would have been)
- * finished, this is still the safer option. But, for simple and small cases I'd strongly recommend using the native
- * `AnimationEvent` API.
+ * Calling transition on an element while an earlier call is still waiting interrupts the earlier one: its Deferred
+ * settles at once, resolving, or rejecting if that earlier call asked for it with "rejectOnInterruption", and the new
+ * changes take over from the current state.
  *
- * Calling this method successively on the same element replaces the currently running transition, normally
- * resulting in premature resolution of the Deferred and application of the newly provided changes.
+ * A transition value given under one of the keys `transition`, `-webkit-transition`, `-moz-transition` and
+ * `-o-transition` is applied under all of them, and likewise for `transition-duration` and its prefixed keys;
+ * "styleChanges" itself stays unchanged.
  *
- * Be advised that legacy browsers like IE11 and Edge <= 18 have problems connecting interrupted transitions,
- * especially when transition-durations change during animation, resulting in skipped or choppy animations. If you
- * experience this, try to keep timings stable during animation and chain animations without overlap.
- *
- * @param {HTMLElement} element - the element to transition, by applying class and/or style changes
- * @param {?TypeDef_ClassChanges} [classChanges=null] - plain object containing class changes to apply,
- *   add classes via the "add" key, remove them via the "remove" key (add has precedence over remove);
- *   values may be standard CSS class string notation or an array of standard CSS class notations
- * @param {?Object.<string,string|number>} [styleChanges=null] - plain object containing style changes to apply
- *   (via applyStyles)
- * @param {boolean} [rejectOnInterruption=false] - if a new transition is applied using this function while
- *   a previous transition is still running the Deferred would normally be resolved before continuing,
- *   set this to true to let the Deferred reject in that case
- *   (the rejection message is "interrupted", access the element using "element)
- * @returns {Basic.Deferred<HTMLElement>} resolves on transition completion or repeated call on the same element,
- *   with the resolution value being the element, rejects on repeated call on same element if
- *   rejectOnInterruption is true (the rejection message is "interrupted", access the element using "element")
- * @throws {Error} if "element" is not an Element,
- *   "classChanges"/"styleChanges" are not PlainObjects
- *   or if transition gets interrupted and "rejectOnInterruption" is true
+ * @param {HTMLElement|SVGElement} element - the HTML or SVG element to transition
+ * @param {?TypeDef_ClassChanges} [classChanges=null] - the classes to remove and to add, in that order, so a class in
+ *   both ends up added
+ * @param {?Object.<string,string|number>} [styleChanges=null] - the styles to apply, keyed by CSS property name,
+ *   through applyStyles
+ * @param {boolean} [rejectOnInterruption=false] - whether the Deferred rejects instead of resolving, if a later call
+ *   on the same element interrupts this transition
+ * @throws {Error} if "element" is neither an HTML nor an SVG element, or "classChanges" or "styleChanges" is not a
+ *   plain object
+ * @returns {Deferred<HTMLElement|SVGElement>} resolves with the element once its transitions have ended, or once a later call on the same
+ *   element interrupts them; with "rejectOnInterruption", an interruption rejects instead, with an Error whose message
+ *   is "interrupted" and whose "element" property holds the element
  *
  * @memberof Animation:transition
  * @alias transition
  * @see applyStyles
- * @see https://developer.mozilla.org/en-US/docs/Web/API/Element/animationend_event
- * @see https://developer.mozilla.org/en-US/docs/Web/API/Element/animationcancel_event
+ * @see https://developer.mozilla.org/en-US/docs/Web/API/Element/transitionend_event
  * @example
- * transition(element, {add : 'foobar'})
- *   .then(element => transition(element, {remove : 'foobar'}))
- *   .then(() => { console.log('finished'); })
+ * transition(card, {add : 'is-open'})
+ *   .then(card => transition(card, {remove : 'is-open'}))
+ *   .then(() => console.log('opened and closed again'))
  * ;
+ * // logs "opened and closed again", once both transitions have ended
  *
- * transition(element, null, {
- *   top : 0,
- *   left : 0,
- *   background : 'pink',
- *   transition : 'all 1500ms'
- * }).then(() => { console.log('finished'); });
- *
- * transition(element, {add : 'foobar'}, null, true)
- *   .then(() => { console.log('finished'); })
- *   .catch(error => { console.log('cancelled'); })
+ * transition(card, null, {opacity : 0, transition : 'opacity 300ms ease 100ms'})
+ *   .then(() => console.log('faded out'))
  * ;
+ * // logs "faded out", once the delay of 100ms and the duration of 300ms have passed
+ *
+ * transition(card, {add : 'is-open'}, null, true)
+ *   .then(() => console.log('opened'))
+ *   .catch(error => console.log(error.message))
+ * ;
+ * transition(card, {remove : 'is-open'});
+ * // logs "interrupted", since the second call interrupts the first
  */
-export declare function transition(element: HTMLElement, classChanges?: TypeDef_ClassChanges | null, styleChanges?: Record<string, string | number> | null, rejectOnInterruption?: boolean): Basic.Deferred<HTMLElement>;
+export declare function transition(element: HTMLElement | SVGElement, classChanges?: TypeDef_ClassChanges | null, styleChanges?: Record<string, string | number> | null, rejectOnInterruption?: boolean): Deferred<HTMLElement | SVGElement>;
 //# sourceMappingURL=animation.d.ts.map

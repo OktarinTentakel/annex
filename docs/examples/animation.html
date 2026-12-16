@@ -106,7 +106,7 @@
 						}, 3000);
 
 						window.setTimeout(function(){
-							_.transition(element, {add : 'test2'})
+							_.transition(element, {add : 'test2'}, null, true)
 								.then(function(element){
 									console.log(5);
 									console.timeEnd()
@@ -124,7 +124,7 @@
 						}, 3000 + 3000);
 
 						window.setTimeout(function(){
-							_.transition(element, {remove : 'test2'}, null, true).then(function(element){
+							_.transition(element, {remove : 'test2'}).then(function(element){
 								console.log(6);
 								console.timeEnd();
 								console.log(element.getAttribute('id'));

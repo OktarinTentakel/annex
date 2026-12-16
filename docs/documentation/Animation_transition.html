@@ -70,7 +70,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="animation.js.html">animation.js</a>, <a href="animation.js.html#line100">line 100</a>
+        <a href="animation.js.html">animation.js</a>, <a href="animation.js.html#line284">line 284</a>
     </li></ul></dd>
     
 
@@ -106,31 +106,29 @@
 
     
 
-    <h4 class="name" id="transition"><span class="type-signature"></span>transition<span class="signature">(element, classChanges<span class="signature-attributes">opt, nullable</span>, styleChanges<span class="signature-attributes">opt, nullable</span>, rejectOnInterruption<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {Basic.Deferred.&lt;HTMLElement>}</span></h4>
+    <h4 class="name" id="transition"><span class="type-signature"></span>transition<span class="signature">(element, classChanges<span class="signature-attributes">opt, nullable</span>, styleChanges<span class="signature-attributes">opt, nullable</span>, rejectOnInterruption<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {<a href="Deferred.html">Deferred</a>.&lt;(HTMLElement|SVGElement)>}</span></h4>
 
     
 
 
 
 <div class="description">
-    <p>This method offers the possibility to apply CSS transitions via classes and/or styles and wait for the transition
-to finish, which results in the resolution of a Deferred.</p>
-<p>In general, this method remedies the pain of having to manage transitions manually in JS, entering precise ms for
-timers waiting on conclusion of transitions.</p>
-<p>The general principle of this is the parsing of transition CSS attributes, which may contain transition
-timings (transition and transition-duration) and looks for the longest currently running transition.
-Values are excepted as milliseconds or seconds (int or float notation).</p>
-<p>Why would you do this if there is something like the <code>animationend</code> event, you ask? Well, the problem is, that,
-if the animation is interrupted or never finishes for any other reason, the event never fires. For that, there is
-the <code>animationcancel</code> event, but that is not really robustly supported at the moment. So, in cases of complex
-style changes, where we definitively want to have a callback when the animation has been (or would have been)
-finished, this is still the safer option. But, for simple and small cases I'd strongly recommend using the native
-<code>AnimationEvent</code> API.</p>
-<p>Calling this method successively on the same element replaces the currently running transition, normally
-resulting in premature resolution of the Deferred and application of the newly provided changes.</p>
-<p>Be advised that legacy browsers like IE11 and Edge &lt;= 18 have problems connecting interrupted transitions,
-especially when transition-durations change during animation, resulting in skipped or choppy animations. If you
-experience this, try to keep timings stable during animation and chain animations without overlap.</p>
+    <p>Applies class and style changes to an element and waits for the CSS transitions they start: the returned Deferred
+resolves with the element once the last of them has ended.</p>
+<p>This spares timers with durations copied from the stylesheet. Once the changes have been painted, the element's
+computed <code>transition-property</code>, <code>transition-duration</code> and <code>transition-delay</code> tell how long each property
+transitions, and the Deferred waits for the longest delay plus duration, then for the next repaint. Without any
+transition, it resolves within a few frames.</p>
+<p>Why not wait for <code>transitionend</code>? It fires once per transitioned property, bubbles up from transitioning children,
+and never fires for a transition that does not start, as when the value does not change, or that is interrupted.
+Waiting for the computed timings settles exactly once, whatever happens. For a single, simple transition, the
+native events are the leaner choice.</p>
+<p>Calling transition on an element while an earlier call is still waiting interrupts the earlier one: its Deferred
+settles at once, resolving, or rejecting if that earlier call asked for it with &quot;rejectOnInterruption&quot;, and the new
+changes take over from the current state.</p>
+<p>A transition value given under one of the keys <code>transition</code>, <code>-webkit-transition</code>, <code>-moz-transition</code> and
+<code>-o-transition</code> is applied under all of them, and likewise for <code>transition-duration</code> and its prefixed keys;
+&quot;styleChanges&quot; itself stays unchanged.</p>
 </div>
 
 
@@ -177,6 +175,9 @@ experience this, try to keep timings stable during animation and chain animation
             
                 
 <span class="param-type">HTMLElement</span>
+|
+
+<span class="param-type">SVGElement</span>
 
 
             
@@ -198,7 +199,7 @@ experience this, try to keep timings stable during animation and chain animation
                 </td>
             
 
-            <td class="description last"><p>the element to transition, by applying class and/or style changes</p></td>
+            <td class="description last"><p>the HTML or SVG element to transition</p></td>
         </tr>
 
     
@@ -239,9 +240,8 @@ experience this, try to keep timings stable during animation and chain animation
                 </td>
             
 
-            <td class="description last"><p>plain object containing class changes to apply,
-add classes via the &quot;add&quot; key, remove them via the &quot;remove&quot; key (add has precedence over remove);
-values may be standard CSS class string notation or an array of standard CSS class notations</p></td>
+            <td class="description last"><p>the classes to remove and to add, in that order, so a class in
+both ends up added</p></td>
         </tr>
 
     
@@ -282,8 +282,8 @@ values may be standard CSS class string notation or an array of standard CSS cla
                 </td>
             
 
-            <td class="description last"><p>plain object containing style changes to apply
-(via applyStyles)</p></td>
+            <td class="description last"><p>the styles to apply, keyed by CSS property name,
+through applyStyles</p></td>
         </tr>
 
     
@@ -322,10 +322,8 @@ values may be standard CSS class string notation or an array of standard CSS cla
                 </td>
             
 
-            <td class="description last"><p>if a new transition is applied using this function while
-a previous transition is still running the Deferred would normally be resolved before continuing,
-set this to true to let the Deferred reject in that case
-(the rejection message is &quot;interrupted&quot;, access the element using &quot;element)</p></td>
+            <td class="description last"><p>whether the Deferred rejects instead of resolving, if a later call
+on the same element interrupts this transition</p></td>
         </tr>
 
     
@@ -366,7 +364,7 @@ set this to true to let the Deferred reject in that case
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="animation.js.html">animation.js</a>, <a href="animation.js.html#line180">line 180</a>
+        <a href="animation.js.html">animation.js</a>, <a href="animation.js.html#line359">line 359</a>
     </li></ul></dd>
     
 
@@ -378,9 +376,7 @@ set this to true to let the Deferred reject in that case
         <ul>
             <li><a href="CSS_applyStyles.html">applyStyles</a></li>
         
-            <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Element/animationend_event">https://developer.mozilla.org/en-US/docs/Web/API/Element/animationend_event</a></li>
-        
-            <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Element/animationcancel_event">https://developer.mozilla.org/en-US/docs/Web/API/Element/animationcancel_event</a></li>
+            <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Element/transitionend_event">https://developer.mozilla.org/en-US/docs/Web/API/Element/transitionend_event</a></li>
         </ul>
     </dd>
     
@@ -405,9 +401,8 @@ set this to true to let the Deferred reject in that case
 <dl>
     <dt>
         <div class="param-desc">
-        <p>if &quot;element&quot; is not an Element,
-&quot;classChanges&quot;/&quot;styleChanges&quot; are not PlainObjects
-or if transition gets interrupted and &quot;rejectOnInterruption&quot; is true</p>
+        <p>if &quot;element&quot; is neither an HTML nor an SVG element, or &quot;classChanges&quot; or &quot;styleChanges&quot; is not a
+plain object</p>
         </div>
     </dt>
     <dd></dd>
@@ -435,9 +430,9 @@ or if transition gets interrupted and &quot;rejectOnInterruption&quot; is true</
 
         
 <div class="param-desc">
-    resolves on transition completion or repeated call on the same element,
-  with the resolution value being the element, rejects on repeated call on same element if
-  rejectOnInterruption is true (the rejection message is "interrupted", access the element using "element")
+    resolves with the element once its transitions have ended, or once a later call on the same
+  element interrupts them; with "rejectOnInterruption", an interruption rejects instead, with an Error whose message
+  is "interrupted" and whose "element" property holds the element
 </div>
 
 
@@ -448,7 +443,7 @@ or if transition gets interrupted and &quot;rejectOnInterruption&quot; is true</
     </dt>
     <dd>
         
-<span class="param-type">Basic.Deferred.&lt;HTMLElement></span>
+<span class="param-type"><a href="Deferred.html">Deferred</a>.&lt;(HTMLElement|SVGElement)></span>
 
 
     </dd>
@@ -459,22 +454,23 @@ or if transition gets interrupted and &quot;rejectOnInterruption&quot; is true</
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>transition(element, {add : 'foobar'})
-  .then(element => transition(element, {remove : 'foobar'}))
-  .then(() => { console.log('finished'); })
+    <pre class="prettyprint"><code>transition(card, {add : 'is-open'})
+  .then(card => transition(card, {remove : 'is-open'}))
+  .then(() => console.log('opened and closed again'))
 ;
+// logs "opened and closed again", once both transitions have ended
 
-transition(element, null, {
-  top : 0,
-  left : 0,
-  background : 'pink',
-  transition : 'all 1500ms'
-}).then(() => { console.log('finished'); });
+transition(card, null, {opacity : 0, transition : 'opacity 300ms ease 100ms'})
+  .then(() => console.log('faded out'))
+;
+// logs "faded out", once the delay of 100ms and the duration of 300ms have passed
 
-transition(element, {add : 'foobar'}, null, true)
-  .then(() => { console.log('finished'); })
-  .catch(error => { console.log('cancelled'); })
-;</code></pre>
+transition(card, {add : 'is-open'}, null, true)
+  .then(() => console.log('opened'))
+  .catch(error => console.log(error.message))
+;
+transition(card, {remove : 'is-open'});
+// logs "interrupted", since the second call interrupts the first</code></pre>
 
 
 
@@ -500,7 +496,7 @@ transition(element, {add : 'foobar'}, null, true)
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Tue Dec 15 2026 22:54:59 GMT+0000 (Coordinated Universal Time)
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Wed Dec 16 2026 13:15:36 GMT+0000 (Coordinated Universal Time)
 </footer>
 
 <script> prettyPrint(); </script>

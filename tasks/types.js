@@ -52,7 +52,6 @@ const
 	// a line of TypeScript's output naming an error in a declaration, e.g. `types/dates.d.ts(66,202): error TS2304: …`
 	DECLARATION_ERROR = /^types\/(?<moduleName>[^/]+)\.d\.ts\(\d+,\d+\): error /gm,
 	MODULES_WITH_BROKEN_DECLARATIONS = [
-		'animation.js',
 		'context.js',
 		'css.js',
 		'dates.js',

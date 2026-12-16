@@ -33,23 +33,37 @@
 	"files" : [
 		"source",
 		"dist",
+		"types",
 		"LICENSE.md",
 		"README.md"
 	],
-	"__comment_on_exports" : "consumers deep-import single modules, also without extension through their bundler (annex/source/strings), which a bare ./* would no longer resolve",
+	"__comment_on_exports" : "consumers deep-import single modules, also without extension through their bundler (annex/source/strings), which a bare ./* would no longer resolve; the types condition, which has to come first, gives TypeScript and IDEs the declarations generated into types/, the same for source/ and dist/",
 	"exports" : {
-		"./source/*.js" : "./source/*.js",
-		"./source/*" : "./source/*.js",
-		"./dist/*.js" : "./dist/*.js",
-		"./dist/*" : "./dist/*.js",
+		"./source/*.js" : {
+			"types" : "./types/*.d.ts",
+			"default" : "./source/*.js"
+		},
+		"./source/*" : {
+			"types" : "./types/*.d.ts",
+			"default" : "./source/*.js"
+		},
+		"./dist/*.js" : {
+			"types" : "./types/*.d.ts",
+			"default" : "./dist/*.js"
+		},
+		"./dist/*" : {
+			"types" : "./types/*.d.ts",
+			"default" : "./dist/*.js"
+		},
 		"./package.json" : "./package.json",
 		"./*" : "./*"
 	},
-	"__comment_on_imports" : "the tests import the library as #annex/strings.js, which resolves to source/ and, under the condition annex-dist (set by the test-dist run), to dist/; TypeScript always reads source/, so the types are the jsdoc's either way",
+	"__comment_on_imports" : "the tests import the library as #annex/strings.js, which resolves to source/ and, under the condition annex-dist (set by the test-dist run), to dist/; TypeScript reads the declarations in types/ through the types condition, as a consumer does",
 	"imports" : {
-		"#annex/*" : {
-			"annex-dist" : "./dist/*",
-			"default" : "./source/*"
+		"#annex/*.js" : {
+			"types" : "./types/*.d.ts",
+			"annex-dist" : "./dist/*.js",
+			"default" : "./source/*.js"
 		}
 	},
 	"directories" : {

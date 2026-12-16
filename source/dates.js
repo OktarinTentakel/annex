@@ -264,12 +264,25 @@ export function format(date, definition='long', locale='en-US', type='datetime',
  **/
 
 /**
+ * Returns the value of a date-like object as an ISO string.
+ *
+ * @callback TypeDef_DateLikeIsoStringGetter
+ * @returns {string} the value as an ISO string
+ *
+ * @memberof Dates
+ */
+
+/**
  * @typedef {Object} TypeDef_DateLike
  *
- * @property {function():string} [toISOString] - Returns the value as an ISO string (one version has to be implemented).
- * @property {function():string} [toIsoString] - Returns the value as an ISO string (one version has to be implemented).
- * @property {function():string} [getISOString] - Returns the value as an ISO string (one version has to be implemented).
- * @property {function():string} [getIsoString] - Returns the value as an ISO string (one version has to be implemented).
+ * @property {TypeDef_DateLikeIsoStringGetter} [toISOString] - Returns the value as an ISO string (one version has to be
+ *   implemented).
+ * @property {TypeDef_DateLikeIsoStringGetter} [toIsoString] - Returns the value as an ISO string (one version has to be
+ *   implemented).
+ * @property {TypeDef_DateLikeIsoStringGetter} [getISOString] - Returns the value as an ISO string (one version has to
+ *   be implemented).
+ * @property {TypeDef_DateLikeIsoStringGetter} [getIsoString] - Returns the value as an ISO string (one version has to
+ *   be implemented).
  *
  * @memberof Dates
  */

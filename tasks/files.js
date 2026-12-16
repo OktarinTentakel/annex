@@ -23,6 +23,7 @@ export const
 	ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
 	SOURCE_DIR = path.join(ROOT_DIR, 'source'),
 	DIST_DIR = path.join(ROOT_DIR, 'dist'),
+	TYPES_DIR = path.join(ROOT_DIR, 'types'),
 	DOCS_DIR = path.join(ROOT_DIR, 'docs'),
 	PACKAGE_JSON = path.join(ROOT_DIR, 'package.json')
 ;

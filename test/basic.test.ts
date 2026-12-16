@@ -1,1336 +1,1089 @@
 import type {ExecutionContext} from 'ava';
 
 import {readFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
-import {dirname, join} from 'node:path';
+import {join} from 'node:path';
 import test from 'ava';
 
-import * as _ from '#annex/basic.js';
+import type {TypeDef_DeferredStatus, TypeDef_ObservableSubscription} from '#annex/basic.js';
+// in the order of the module and its tests
+import {
+	assert,
+	attempt,
+	hasValue,
+	size,
+	isEmpty,
+	isNullish,
+	hasMembers,
+	orDefault,
+	getType,
+	isA,
+	isBoolean,
+	isNumber,
+	isBigInt,
+	isInt,
+	isFloat,
+	isNaN,
+	isString,
+	isSymbol,
+	isFunction,
+	isObject,
+	isPlainObject,
+	isArray,
+	isDate,
+	isError,
+	isGenerator,
+	isIterator,
+	isRegExp,
+	isSet,
+	isWeakSet,
+	isMap,
+	isWeakMap,
+	isDocument,
+	isElement,
+	isSvg,
+	isCollection,
+	isNodeList,
+	isWindow,
+	isUrl,
+	isUrlSearchParams,
+	isEventTarget,
+	isSelector,
+	getPotentialId,
+	isPotentialId,
+	min,
+	max,
+	minMax,
+	round,
+	Deferred,
+	Observable,
+} from '#annex/basic.js';
 
 
 
-const
-	__filename:string = fileURLToPath(import.meta.url),
-	__dirname:string = dirname(__filename),
-	exampleSVG:string = readFileSync(
-		join(__dirname, 'assets', 'img', 'example.svg'),
-		'utf8'
-	)
-;
+type TypeName = ReturnType<typeof getType>;
+
+const exampleSvg:string = readFileSync(join(import.meta.dirname, 'assets', 'img', 'example.svg'), 'utf8');
 
 
 
-test('assert', (assert:ExecutionContext):void => {
+// a value of every type getType tells apart, with the name it reports, for the tests of getType and isA
+function createTypeSamples():Array<[unknown, TypeName]>{
 	const
-		foo:string = 'bar',
-		bar:Array<number> = [],
-		foobar:Record<string,number> = {a : 1}
+		container:HTMLElement = document.createElement('div'),
+		map:Map<string,number> = new Map([['a', 1]])
 	;
+	container.innerHTML = exampleSvg;
 
-	assert.notThrows(():void => {
-		_.assert(foo.length === 3, 'not the right length');
+	return [
+		[true, 'boolean'],
+		[42.42, 'number'],
+		['b', 'string'],
+		[{a : 'b'}, 'object'],
+		[[1, 2, 3], 'array'],
+		[():number => 42.42, 'function'],
+		[async ():Promise<void> => {}, 'function'],
+		[function*():Generator<number>{ yield 1; }, 'function'],
+		[async function*():AsyncGenerator<number>{ yield 1; }, 'function'],
+		[new Date(), 'date'],
+		[/[a-z0-9]/g, 'regexp'],
+		[new Set([1, 2, 3]), 'set'],
+		[map, 'map'],
+		[map.values(), 'iterator'],
+		[new URL('', window.location.origin), 'url'],
+		[new URLSearchParams(), 'urlsearchparams'],
+		[document, 'htmldocument'],
+		[document.querySelectorAll('.test'), 'nodelist'],
+		[document.createElement('div'), 'htmlelement'],
+		[document.createElement('p'), 'htmlelement'],
+		[document.createElement('body'), 'htmlelement'],
+		[container.querySelector('svg'), 'svgelement'],
+	];
+}
+
+
+
+test('assert', (ava:ExecutionContext):void => {
+	const quantity:number = 3;
+
+	// nothing happens if the condition holds
+	ava.notThrows(():void => {
+		assert(Number.isInteger(quantity), 'Cart:addItem | quantity must be an integer');
+	});
+	ava.notThrows(():void => {
+		assert(Array.isArray([]), 'Cart:addItem | items must be an array');
 	});
 
-	assert.throws(():void => {
-		_.assert((():boolean => { return foo.length < 3; })(), 'not the right length');
-	}, undefined, 'not the right length');
+	// an error with the message if it does not
+	ava.throws(():void => {
+		assert(quantity < 3, 'Cart:addItem | quantity must be below 3');
+	}, {message : 'Cart:addItem | quantity must be below 3'});
+	ava.throws(():void => {
+		assert(Array.isArray({a : 1}), 'Cart:addItem | items must be an array');
+	}, {message : 'Cart:addItem | items must be an array'});
 
-	assert.throws(():void => {
-		_.assert(Array.isArray(foobar), 'this is not an array dude');
-	}, undefined, 'this is not an array dude');
-
-	assert.notThrows(():void => {
-		_.assert(Array.isArray(bar), 'this is not an array dude');
-	});
+	// a generic message if none is given
+	ava.throws(():void => {
+		assert(false);
+	}, {message : 'assert exception: assertion failed'});
 });
 
 
 
-test('attempt', (assert:ExecutionContext):void => {
-	const
-		noJsonString:string = '{a : new Date()}',
-		jsonString:string = '[{"a" : {"b" : "c"}}]'
-	;
-	let json:any;
+test('attempt', async (ava:ExecutionContext):Promise<void> => {
+	let parsed:unknown = null;
 
-	if( !_.attempt(():void => { json = JSON.parse(noJsonString) }) ){
-		json = {};
+	// true if the closure ran through, false if it threw
+	ava.true(attempt(():void => { parsed = JSON.parse('[{"a" : {"b" : "c"}}]'); }));
+	ava.deepEqual(parsed, [{a : {b : 'c'}}]);
+
+	ava.false(attempt(():void => { parsed = JSON.parse('{a : new Date()}'); }));
+	ava.deepEqual(parsed, [{a : {b : 'c'}}]);
+
+	// @ts-expect-error: undeclared on purpose, the closure throws a ReferenceError
+	ava.false(attempt(():number => undeclaredVariable + 1));
+
+	// typical use: a fallback for what fails
+	let settings:unknown = null;
+	if( !attempt(():void => { settings = JSON.parse('{broken'); }) ){
+		settings = {};
 	}
-	assert.deepEqual(json, {});
+	ava.deepEqual(settings, {});
 
-	if( !_.attempt(():void => { json = JSON.parse(jsonString) }) ){
-		json = {};
-	}
-	assert.deepEqual(json, [{a : {b : 'c'}}]);
+	ava.throws(():void => {
+		// @ts-expect-error: no function on purpose
+		attempt(42);
+	}, {message : 'Basic:attempt | closure is no function'});
 
-	assert.true(_.attempt(():void => { json = 42 * 42; }));
-
-	// @ts-ignore
-	assert.false(_.attempt(():void => { return foo + bar; }));
+	// the closure runs synchronously, so an async error is not caught
+	let later:Promise<void> = Promise.resolve();
+	ava.true(attempt(():void => { later = Promise.reject(new Error('later')); }));
+	await ava.throwsAsync(later, {message : 'later'});
 });
 
 
 
-test('hasValue', (assert:ExecutionContext):void => {
+test('hasValue', (ava:ExecutionContext):void => {
+	let notAssigned:undefined;
+
+	// true if all arguments are neither undefined nor null
+	ava.true(hasValue(1));
+	ava.true(hasValue(1, 'abc'));
+	ava.true(hasValue(0, '', false));
+
+	// false as soon as one of them is
+	ava.false(hasValue(notAssigned));
+	ava.false(hasValue(undefined));
+	ava.false(hasValue(null));
+	ava.false(hasValue(notAssigned, 1, 'abc'));
+
+	// false without arguments, since there is nothing that has a value
+	ava.false(hasValue());
+});
+
+
+
+test('size', (ava:ExecutionContext):void => {
+	// strings count characters, an emoji as one, unless countStringCharacters is false
+	ava.is(size(''), 0);
+	ava.is(size('none'), 4);
+	ava.is(size('日本国💩👻'), 5);
+	ava.is(size('日本国💩👻', false), 7);
+
+	// arrays, sets, maps and node lists count their entries, objects their own keys
+	ava.is(size([]), 0);
+	ava.is(size(['a', 'b', 'c']), 3);
+	ava.is(size({}), 0);
+	ava.is(size({a : 1, b : new Date(), c : [1, 2, 3]}), 3);
+	ava.is(size(new Set()), 0);
+	ava.is(size(new Set(['a', 'b', 'c'])), 3);
+	ava.is(size(new Map()), 0);
+	ava.is(size(new Map<unknown,unknown>([[1, 1], [new Date(), new Date()], ['foo', 'bar']])), 3);
+	ava.is(size(document.querySelectorAll('body')), 1);
+
+	// iterators and generators count what is left, and are used up by that
 	const
-		bar:number = 1,
-		foobar:string = 'abc'
+		generator:Generator<number> = (function*():Generator<number>{ yield 1; yield 2; yield 3; })(),
+		iterator:SetIterator<string> = new Set(['a', 'b', 'c']).values()
 	;
-	let foo:undefined;
 
-	assert.false(_.hasValue(foo));
+	ava.is(size(new Set(['a', 'b', 'c']).values()), 3);
+	ava.is(size(new Map([['a', 1], ['b', 2], ['c', 3]]).values()), 3);
+	ava.is(size(generator), 3);
+	ava.is(size(generator), 0);
+	iterator.next();
+	ava.is(size(iterator), 2);
+	ava.is(size(iterator), 0);
 
-	assert.false(_.hasValue(null));
-
-	assert.false(_.hasValue(undefined));
-
-	assert.false(_.hasValue(foo, bar, foobar));
-
-	assert.false(_.hasValue());
-
-	assert.true(_.hasValue(bar));
-
-	assert.true(_.hasValue(bar, foobar));
+	// anything else has no size
+	ava.is(size(0), null);
+	ava.is(size(1), null);
+	ava.is(size(null), null);
+	ava.is(size(undefined), null);
 });
 
 
 
-test('size', (assert:ExecutionContext):void => {
-	let
-		bar:number = 0,
-		foobar:string = '',
-		boofar:Record<string, any> = {},
-		farbar:Array<string> = [],
-		barfoo:Set<string> = new Set(),
-		zzz:Map<any,any> = new Map(),
-		boo:string = 'none',
-		far:number = 1,
-		eBody:NodeListOf<HTMLElement> = document.querySelectorAll('body')
-	;
+test('isEmpty', (ava:ExecutionContext):void => {
+	let notAssigned:undefined;
 
-	// @ts-ignore
-	assert.is(_.size(bar), null);
+	// undefined, null, '', 0 and empty collections are empty
+	ava.true(isEmpty(notAssigned));
+	ava.true(isEmpty(notAssigned, 0, '', {}, [], new Set()));
+	ava.true(isEmpty(new Map()));
 
-	assert.is(_.size(foobar), 0);
-
-	assert.is(_.size(boofar), 0);
-
-	assert.is(_.size(farbar), 0);
-
-	assert.is(_.size(barfoo), 0);
-
-	assert.is(_.size(zzz), 0);
-
-	assert.is(_.size(boo), 4);
-
-	// @ts-ignore
-	assert.is(_.size(far), null);
-
-	assert.is(_.size(eBody), 1);
-
-
-	foobar = '日本国💩👻';
-	boofar = {a : 1, b : new Date(), c : [1, 2, 3]};
-	farbar.push('test', 'test', 'test');
-	barfoo.add('test1').add('test2').add('test3');
-	zzz.set(1, 1).set(new Date(), new Date()).set('foo', 'bar');
-
-	assert.is(_.size(foobar), 5);
-
-	assert.true(_.size(foobar, false) > 5);
-
-	assert.is(_.size(boofar), 3);
-
-	assert.is(_.size(farbar), 3);
-
-	assert.is(_.size(barfoo), 3);
-
-	assert.is(_.size(barfoo.values()), 3);
-
-	assert.is(_.size(zzz), 3);
-
-	assert.is(_.size(zzz.values()), 3);
-
-	assert.is(_.size(null), null);
-
-	assert.is(_.size(undefined), null);
-});
-
-
-
-test('isEmpty', (assert:ExecutionContext):void => {
-	const
-		bar:number = 0,
-		foobar:string = '',
-		boofar:Record<string,string> = {},
-		farbar:Array<boolean> = [],
-		barfoo:Set<number> = new Set(),
-		zzz:Map<string,string> = new Map(),
-		boo:string = 'none',
-		far:number = 1
-	;
-	let foo:undefined;
-
-	assert.true(_.isEmpty(foo));
-
-	assert.true(_.isEmpty(foo, bar, foobar, boofar, farbar, barfoo));
-
-	assert.true(_.isEmpty(
-		foo, bar, foobar,
+	// more empty values through objects with the key __empty__, merged
+	ava.true(isEmpty(
+		notAssigned, 0, '',
 		{__empty__ : [false]},
-		farbar, boofar, barfoo, boo, false,
+		[], {}, new Set(), 'none', false,
 		{__empty__ : ['none']}
 	));
 
-	assert.true(_.isEmpty(zzz));
+	// all arguments have to be empty
+	ava.false(isEmpty(0, '', 1));
 
-	assert.false(_.isEmpty(bar, foobar, far));
-
-
-	boofar.a = 'a';
-	barfoo.add(42);
-	zzz.set('a', 'b')
-	farbar.push(true);
-
-	assert.false(_.isEmpty(boofar));
-
-	assert.false(_.isEmpty(barfoo));
-
-	assert.false(_.isEmpty(farbar));
-
-	assert.false(_.isEmpty(zzz));
+	// filled collections are not
+	ava.false(isEmpty({a : 'a'}));
+	ava.false(isEmpty(new Set([42])));
+	ava.false(isEmpty([true]));
+	ava.false(isEmpty(new Map([['a', 'b']])));
 });
 
 
 
-test('isNullish', (assert:ExecutionContext):void => {
-	const
-		foobar:string = '',
-		boo:null = null,
-		far:number = 1
-	;
-	let foo:undefined;
+test('isNullish', (ava:ExecutionContext):void => {
+	let notAssigned:undefined;
 
-	assert.true(_.isNullish(foo));
+	// undefined and null are nullish
+	ava.true(isNullish(notAssigned));
+	ava.true(isNullish(notAssigned, null));
 
-	assert.true(_.isNullish(foo, boo));
-
-	assert.true(_.isNullish(
-		foo, boo, foobar,
+	// more nullish values through objects with the key __nullish__, merged
+	ava.true(isNullish(
+		notAssigned, null, '',
 		{__nullish__ : [false]},
 		null, '', false,
 		{__nullish__ : ['']}
 	));
 
-	assert.false(_.isNullish(foo, boo, far));
+	// all arguments have to be nullish
+	ava.false(isNullish(notAssigned, null, 1));
 });
 
 
 
-test('hasMembers', (assert:ExecutionContext):void => {
-	const foo:Record<string,number> = {
-		a : 1,
-		b : 2,
-		c : 3
-	};
+test('hasMembers', (ava:ExecutionContext):void => {
+	const point:Record<string,number> = {x : 1, y : 2, z : 3};
 
-	assert.true(_.hasMembers(foo, ['a', 'b', 'c']));
+	// true if all named members are there and not nullish
+	ava.true(hasMembers(point, ['x', 'y', 'z']));
+	ava.true(hasMembers(point, 'x'));
+	ava.true(hasMembers(console, ['log']));
+	ava.true(hasMembers(window, ['location', 'parent']));
 
-	assert.false(_.hasMembers(foo, ['a', 'b', 'd']));
+	// false if one is missing
+	ava.false(hasMembers(point, ['x', 'y', 'w']));
+	ava.false(hasMembers(window, ['foobar']));
 
-	assert.true(_.hasMembers(console, ['log']));
-
-	assert.true(_.hasMembers(window, ['location', 'parent']));
-
-	assert.false(_.hasMembers(window, ['foobar']));
+	// a nullish object has no members, which is enough if none are asked for
+	ava.false(hasMembers(null, ['x']));
+	ava.false(hasMembers(undefined, ['x']));
+	ava.true(hasMembers(null, []));
 });
 
 
 
-test('orDefault', (assert:ExecutionContext):void => {
-	const
-		foo:string = _.orDefault('none', 'kittens!', 'string', ['', 'none']) as string,
-		bar:number = _.orDefault('2', 42, 'int') as number,
-		foobar:string = _.orDefault(null, 'fluffy', 'str') as string,
-		barfoo:boolean = _.orDefault(0, true, 'bool') as boolean,
-		boo:Array<string|number> = _.orDefault('a', [1, 2, 3], 'array') as Array<string|number>,
-		far:number = _.orDefault(42, 1.1, 'float') as number,
-		baz:Date = _.orDefault('1983-03-16', '1970-01-01', (val:string):Date => {
-			return new Date(val);
-		}) as Date,
-		faz:number = _.orDefault(null, 42, 'str') as number
-	;
+test('orDefault', (ava:ExecutionContext):void => {
+	// the default for undefined, null and the additional empty values
+	ava.is(orDefault(null, 'fluffy', 'str'), 'fluffy');
+	ava.is(orDefault('none', 'kittens!', 'string', ['', 'none']), 'kittens!');
 
-	assert.is(foo, 'kittens!');
+	// the default is not cast
+	ava.is(orDefault(null, 42, 'str'), 42);
 
-	assert.is(bar, 2);
+	// other values are cast by name
+	ava.is(orDefault('2', 42, 'int'), 2);
+	ava.is(orDefault(42, 1.1, 'float'), 42);
+	ava.false(orDefault(0, true, 'bool'));
+	ava.deepEqual(orDefault('a', [1, 2, 3], 'array'), ['a']);
 
-	assert.is(foobar, 'fluffy');
+	// or by a function
+	const birthday:Date = orDefault('1983-03-16', '1970-01-01', (value:string):Date => new Date(value));
+	ava.is(birthday.getFullYear(), 1983);
 
-	assert.false(barfoo);
+	// the cast result is not checked again
+	ava.is(orDefault('abc', 42, 'int'), NaN);
 
-	assert.deepEqual(boo, ['a']);
+	// @ts-expect-error: caster names are case-insensitive, the type lists the lower case ones only
+	ava.is(orDefault('42', 0, 'INT'), 42);
 
-	assert.is(far, 42.0);
-
-	assert.is(baz.getFullYear(), 1983);
-
-	assert.is(faz, 42);
+	// unknown casters leave the value as it is
+	// @ts-expect-error: no caster on purpose
+	ava.is(orDefault('42', 0, 42), '42');
+	// @ts-expect-error: unknown caster name on purpose
+	ava.is(orDefault('42', 0, 'unknown'), '42');
 });
 
 
 
-test('getType', (assert:ExecutionContext):void => {
-	const outerNode:HTMLElement = document.createElement('div');
-	outerNode.innerHTML = exampleSVG;
+test('getType', (ava:ExecutionContext):void => {
+	for( const [value, typeName] of createTypeSamples() ){
+		ava.is(getType(value), typeName, `a ${typeName} sample`);
+	}
 
-	const
-		foo:boolean = true,
-		bar:Record<string,string> = {a : 'b'},
-		foobar:Function = ():number => 42.42,
-		boo:Date = new Date(),
-		far:Array<number> = [1, 2, 3],
-		boofar:RegExp = /[a-z0-9]/g,
-		lala:Set<number> = new Set([1, 2, 3, 4, 5]),
-		wm:Map<Function,string> = new Map(),
-		u:URL = new URL('', window.location.origin),
-		usp:URLSearchParams = new URLSearchParams(),
-		svg:Node = outerNode.firstChild
-	;
-	wm.set(foobar, 'foobar');
+	ava.not(getType(/[a-z0-9]/g), 'string');
+	ava.not(getType('b'), 'date');
 
-	assert.is((_.getType(foo) === 'boolean' && foo) ? 'true' : 'false', 'true');
-
-	assert.is(_.getType(bar), 'object');
-
-	assert.is(_.getType(bar.a), 'string');
-
-	assert.is(_.getType(foobar), 'function');
-
-	assert.is(_.getType(foobar()), 'number');
-
-	assert.is(_.getType(boo), 'date');
-
-	assert.is(_.getType(far), 'array');
-
-	assert.is(_.getType(far[1]), 'number');
-
-	assert.is(_.getType(boofar), 'regexp');
-
-	assert.not(_.getType(boofar), 'boofar');
-
-	assert.not(_.getType(bar.a), 'date');
-
-	assert.is(_.getType(lala), 'set');
-
-	assert.is(_.getType(wm), 'map');
-
-	assert.is(_.getType(wm.values()), 'iterator');
-
-	assert.is(_.getType(u), 'url');
-
-	assert.is(_.getType(usp), 'urlsearchparams');
-
-	assert.is(_.getType(document.querySelectorAll('.test')), 'nodelist');
-
-	assert.is(_.getType(document), 'htmldocument');
-
-	assert.is(_.getType(document.createElement('div')), 'htmlelement');
-
-	assert.is(_.getType(document.createElement('p')), 'htmlelement');
-
-	assert.is(_.getType(document.createElement('body')), 'htmlelement');
-
-	assert.is(_.getType(svg), 'svgelement');
+	// undefined and null name themselves, boxed primitives and promises are objects
+	ava.is(getType(undefined), 'undefined');
+	ava.is(getType(null), 'null');
+	ava.is(getType(new Number(1)), 'object');
+	ava.is(getType(Promise.resolve()), 'object');
 });
 
 
 
-test('isA', (assert:ExecutionContext):void => {
-	const outerNode:HTMLElement = document.createElement('div');
-	outerNode.innerHTML = exampleSVG;
+test('isA', (ava:ExecutionContext):void => {
+	for( const [value, typeName] of createTypeSamples() ){
+		ava.true(isA(value, typeName), `a ${typeName} sample`);
+	}
 
-	const
-		foo:boolean = true,
-		bar:Record<string,string> = {a : 'b'},
-		foobar:Function = ():number => 42.42,
-		boo:Date = new Date(),
-		far:Array<number> = [1, 2, 3],
-		boofar:RegExp = /[a-z0-9]/g,
-		lala:Set<number> = new Set([1, 2, 3, 4, 5]),
-		wm:Map<Function,string> = new Map(),
-		u:URL = new URL('', window.location.origin),
-		usp:URLSearchParams = new URLSearchParams(),
-		svg:Node = outerNode.firstChild
-	;
-	wm.set(foobar, 'foobar');
+	ava.false(isA('b', 'date'));
+	ava.false(isA([], 'object'));
 
-	assert.is((_.isA(foo, 'boolean') && foo) ? 'true' : 'false', 'true');
+	// @ts-expect-error: type names are case-insensitive, the type lists the lower case ones only
+	ava.true(isA(1, 'NUMBER'));
 
-	assert.true(_.isA(bar, 'object'));
-
-	assert.true(_.isA(bar.a, 'string'));
-
-	assert.true(_.isA(foobar, 'function'));
-
-	assert.true(_.isA(foobar(), 'number'));
-
-	assert.true(_.isA(boo, 'date'));
-
-	assert.true(_.isA(far, 'array'));
-
-	assert.true(_.isA(far[1], 'number'));
-
-	assert.true(_.isA(boofar, 'regexp'));
-
-	// @ts-ignore
-	assert.false(_.isA(boofar, 'boofar'));
-
-	assert.false(_.isA(bar.a, 'date'));
-
-	assert.true(_.isA(lala, 'set'));
-
-	assert.true(_.isA(wm, 'map'));
-
-	assert.true(_.isA(wm.values(), 'iterator'));
-
-    assert.true(_.isA(u, 'url'));
-
-    assert.true(_.isA(usp, 'urlsearchparams'));
-
-	assert.true(_.isA(document.querySelectorAll('.test'), 'nodelist'));
-
-	assert.true(_.isA(document, 'htmldocument'));
-
-	assert.true(_.isA(document.createElement('div'), 'htmlelement'));
-
-	assert.true(_.isA(document.createElement('p'), 'htmlelement'));
-
-	assert.true(_.isA(document.createElement('body'), 'htmlelement'));
-
-	assert.true(_.isA(svg, 'svgelement'));
+	// @ts-expect-error: unknown type name on purpose, which logs a warning
+	ava.false(isA(/[a-z0-9]/g, 'foobar'));
 });
 
 
 
-test('isBoolean', (assert:ExecutionContext):void => {
-	const
-		foo:boolean = true,
-		bar:boolean = false,
-		foobar:string = 'true',
-		boofar:number = 5
-	;
+test('isBoolean', (ava:ExecutionContext):void => {
+	ava.true(isBoolean(true));
+	ava.true(isBoolean(false));
 
-	assert.true(_.isBoolean(foo));
-	assert.true(_.isBoolean(bar));
-	assert.false(_.isBoolean(foobar));
-	assert.false(_.isBoolean(boofar));
+	ava.false(isBoolean('true'));
+	ava.false(isBoolean(5));
 });
 
 
 
-test('isNumber', (assert:ExecutionContext):void => {
-	const
-		foo:number = 42,
-		bar:number = 42.42,
-		foobar:string = '13',
-		boofar:boolean = true
-	;
+test('isNumber', (ava:ExecutionContext):void => {
+	ava.true(isNumber(42));
+	ava.true(isNumber(42.42));
 
-	assert.true(_.isNumber(foo));
+	// NaN is of the type number as well
+	ava.true(isNumber(NaN));
 
-	assert.true(_.isNumber(bar));
-
-	assert.false(_.isNumber(foobar));
-
-	assert.false(_.isNumber(boofar));
+	ava.false(isNumber('13'));
+	ava.false(isNumber(true));
 });
 
 
 
-test('isBigInt', (assert:ExecutionContext):void => {
-	const
-		foo:bigint = BigInt('9007199254740991'),
-		bar:bigint = BigInt('0x1fffffffffffff'),
-		foobar:number = 9007199254740991,
-		boofar:number = 0
-	;
+test('isBigInt', (ava:ExecutionContext):void => {
+	ava.true(isBigInt(BigInt('9007199254740991')));
+	ava.true(isBigInt(BigInt('0x1fffffffffffff')));
 
-	assert.true(_.isBigInt(foo));
-
-	assert.true(_.isBigInt(bar));
-
-	assert.false(_.isBigInt(foobar));
-
-	assert.false(_.isBigInt(boofar));
+	ava.false(isBigInt(9007199254740991));
+	ava.false(isBigInt(0));
 });
 
 
 
-test('isInt', (assert:ExecutionContext):void => {
-	const
-		foo:number = 42,
-		bar:number = 42.42,
-		foobar:string = '42',
-		boofar:boolean = true
-	;
+test('isInt', (ava:ExecutionContext):void => {
+	ava.true(isInt(42));
+	ava.true(isInt(-0));
+	ava.true(isInt(1e21));
 
-	assert.true(_.isInt(foo));
-
-	assert.false(_.isInt(bar));
-
-	assert.false(_.isInt(foobar));
-
-	assert.false(_.isInt(boofar));
+	ava.false(isInt(42.42));
+	ava.false(isInt('42'));
+	ava.false(isInt(true));
+	ava.false(isInt(NaN));
+	ava.false(isInt(Infinity));
 });
 
 
 
-test('isFloat', (assert:ExecutionContext):void => {
-	const
-		foo:number = 42.42,
-		bar:number = 42,
-		foobar:string = '42.42',
-		boofar:boolean = true
-	;
+test('isFloat', (ava:ExecutionContext):void => {
+	// every number usable in calculations, integers included, and Infinity
+	ava.true(isFloat(42.42));
+	ava.true(isFloat(42));
+	ava.true(isFloat(Infinity));
 
-	assert.true(_.isFloat(foo));
-
-	assert.true(_.isFloat(bar));
-
-	assert.false(_.isFloat(foobar));
-
-	assert.false(_.isFloat(boofar));
+	ava.false(isFloat('42.42'));
+	ava.false(isFloat(true));
+	ava.false(isFloat(NaN));
 });
 
 
 
-test('isNaN', (assert:ExecutionContext):void => {
-	const
-		foo:number = NaN,
-		bar:number = parseInt('abc', 10),
-		foobar:string = 'abc',
-		boo:string = '42',
-		far:Date = new Date(),
-		boofar:RegExp = /abc/g
-	;
+test('isNaN', (ava:ExecutionContext):void => {
+	// by default only the value NaN itself
+	ava.true(isNaN(NaN));
+	ava.true(isNaN(parseInt('abc', 10)));
 
-	assert.true(_.isNaN(foo));
+	ava.false(isNaN('abc'));
+	ava.false(isNaN('42'));
+	ava.false(isNaN(new Date()));
+	ava.false(isNaN(/abc/g));
 
-	assert.true(_.isNaN(bar));
-
-	// @ts-ignore
-	assert.false(_.isNaN(foobar));
-
-	// @ts-ignore
-	assert.false(_.isNaN(boo));
-
-	// @ts-ignore
-	assert.false(_.isNaN(far));
-
-	// @ts-ignore
-	assert.false(_.isNaN(boofar));
+	// with checkForIdentity false, everything that cannot be coerced to a number
+	ava.true(isNaN('abc', false));
+	ava.false(isNaN('42', false));
 });
 
 
 
-test('isString', (assert:ExecutionContext):void => {
-	const
-		foo:string = 'foo',
-		bar:string = Symbol('bar').toString(),
-		foobar:Symbol = Symbol('foobar'),
-		boofar:number = 0
-	;
+test('isString', (ava:ExecutionContext):void => {
+	ava.true(isString('foo'));
+	ava.true(isString(Symbol('bar').toString()));
 
-	assert.true(_.isString(foo));
-
-	assert.true(_.isString(bar));
-
-	assert.false(_.isString(foobar));
-
-	assert.false(_.isString(boofar));
+	ava.false(isString(Symbol('foo')));
+	ava.false(isString(0));
+	ava.false(isString(new String('foo')));
 });
 
 
 
-test('isSymbol', (assert:ExecutionContext):void => {
-	const
-		foo:Symbol = Symbol('foo'),
-		bar:Symbol = Symbol(42),
-		foobar:string = Symbol('foobar').description,
-		boofar:number = 0
-	;
+test('isSymbol', (ava:ExecutionContext):void => {
+	ava.true(isSymbol(Symbol('foo')));
+	ava.true(isSymbol(Symbol(42)));
 
-	assert.true(_.isSymbol(foo));
-
-	assert.true(_.isSymbol(bar));
-
-	assert.false(_.isSymbol(foobar));
-
-	assert.false(_.isSymbol(boofar));
+	ava.false(isSymbol(Symbol('foo').description));
+	ava.false(isSymbol(0));
 });
 
 
 
-test('isFunction', (assert:ExecutionContext):void => {
-	function foo():boolean{
+test('isFunction', (ava:ExecutionContext):void => {
+	function declared():boolean{
 		return true;
 	}
 
-	const
-		bar:Function = ():boolean => false,
-		foobar:Function = Symbol().toString,
-		boofar:string = 'function(){}'
-	;
+	ava.true(isFunction(declared));
+	ava.true(isFunction(():boolean => false));
+	ava.true(isFunction(async ():Promise<void> => {}));
+	ava.true(isFunction(Array.prototype.map));
+	ava.true(isFunction(class {}));
 
-	assert.true(_.isFunction(foo));
-
-	assert.true(_.isFunction(bar));
-
-	assert.true(_.isFunction(foobar));
-
-	assert.false(_.isFunction(boofar));
+	ava.false(isFunction('function(){}'));
+	ava.false(isFunction({call : ():void => {}}));
 });
 
 
 
-test('isObject', (assert:ExecutionContext):void => {
-	const
-		foo:Record<string,string> = {},
-		bar:Object = new Object(42),
-		foobar:Date = new Date(),
-		boofar:number = 42
-	;
+test('isObject', (ava:ExecutionContext):void => {
+	class Point {}
 
-	assert.true(_.isObject(foo));
+	// objects without a more specific type
+	ava.true(isObject({}));
+	ava.true(isObject(new Point()));
+	ava.true(isObject(new Object(42)));
 
-	assert.true(_.isObject(bar));
-
-	assert.false(_.isObject(foobar));
-
-	assert.false(_.isObject(boofar));
+	ava.false(isObject(new Date()));
+	ava.false(isObject([]));
+	ava.false(isObject(42));
+	ava.false(isObject(null));
 });
 
 
 
-test('isPlainObject', (assert:ExecutionContext):void => {
-	assert.true(_.isPlainObject({}));
+test('isPlainObject', (ava:ExecutionContext):void => {
+	ava.true(isPlainObject({}));
+	ava.true(isPlainObject({a : 1, b : new Date()}));
+	ava.true(isPlainObject(new Object()));
 
-	assert.true(_.isPlainObject({a : 1, b : new Date()}));
+	// objects built by a function or a class are not plain
+	const FunctionConstructed:new () => object = function Foo():void{} as unknown as new () => object;
+	class ClassConstructed {}
 
-	assert.true(_.isPlainObject(new Object()));
+	ava.false(isPlainObject(new FunctionConstructed()));
+	ava.false(isPlainObject(new ClassConstructed()));
+	ava.false(isPlainObject(document.createElement('div')));
+	ava.false(isPlainObject(Math));
 
-	assert.false(_.isPlainObject(document.createElement('div')));
+	// neither are objects without prototype
+	ava.false(isPlainObject(Object.create(null)));
 
-	assert.false(_.isPlainObject(null));
-
-	assert.false(_.isPlainObject(Object.create(null)));
-
-	assert.false(_.isPlainObject(Object.create(null)));
-
-	assert.false(_.isPlainObject(new (function Foo():void{})()));
-
-	assert.false(_.isPlainObject(42));
-
-	assert.false(_.isPlainObject('42'));
-
-	assert.false(_.isPlainObject(new Number(42)));
-
-	assert.false(_.isPlainObject(Math));
+	ava.false(isPlainObject(null));
+	ava.false(isPlainObject(42));
+	ava.false(isPlainObject('42'));
+	ava.false(isPlainObject(new Number(42)));
 });
 
 
 
-test('isArray', (assert:ExecutionContext):void => {
-	const
-		foo:Array<any> = [1, 2, {}, []],
-		bar:Array<any> = Array.from(new Set([1, 2, 3, {}, []])),
-		foobar:Set<any> = new Set([1, 2, 3, {}, []]),
-		boofar:SetIterator<any> = new Set([1, 2, 3, {}, []]).values()
-	;
+test('isArray', (ava:ExecutionContext):void => {
+	ava.true(isArray([1, 2, {}, []]));
+	ava.true(isArray(Array.from(new Set([1, 2, 3]))));
 
-	assert.true(_.isArray(foo));
-
-	assert.true(_.isArray(bar));
-
-	assert.false(_.isArray(foobar));
-
-	assert.false(_.isArray(boofar));
+	ava.false(isArray(new Set([1, 2, 3])));
+	ava.false(isArray(new Set([1, 2, 3]).values()));
 });
 
 
 
-test('isDate', (assert:ExecutionContext):void => {
-	const
-		foo:Date = new Date(),
-		bar:Date = new Date('1983-03-16'),
-		foobar:number = Date.now(),
-		boofar:string = '1983-03-16'
-	;
+test('isDate', (ava:ExecutionContext):void => {
+	ava.true(isDate(new Date()));
+	ava.true(isDate(new Date('1983-03-16')));
 
-	assert.true(_.isDate(foo));
-
-	assert.true(_.isDate(bar));
-
-	assert.false(_.isDate(foobar));
-
-	assert.false(_.isDate(boofar));
+	ava.false(isDate(Date.now()));
+	ava.false(isDate('1983-03-16'));
 });
 
 
 
-test('isError', (assert:ExecutionContext):void => {
-	class FooError extends Error {
-		constructor(props:any){
-			super(props);
-		}
-	}
+test('isError', (ava:ExecutionContext):void => {
+	class ValidationError extends Error {}
 
-	let foobar:Error;
+	// anything can be thrown, not only errors
+	let thrown:unknown = null;
 	try {
-		throw 'foobar';
-	} catch(ex){
-		foobar = ex;
+		throw 'failed';
+	} catch(error:unknown){
+		thrown = error;
 	}
 
-	const
-		foo:Error = new Error(),
-		bar:FooError = new FooError('foo'),
-		boofar:string = 'error'
-	;
+	ava.true(isError(new Error()));
+	ava.true(isError(new ValidationError('invalid')));
 
-	assert.true(_.isError(foo));
-
-	assert.true(_.isError(bar));
-
-	assert.false(_.isError(foobar));
-
-	assert.false(_.isError(boofar));
+	ava.false(isError(thrown));
+	ava.false(isError('error'));
 });
 
 
 
-test('isGenerator', (assert:ExecutionContext):void => {
-	function* finiteGen():Generator<number>{
+test('isGenerator', (ava:ExecutionContext):void => {
+	function* countToThree():Generator<number>{
 		yield 1;
 		yield 2;
 		yield 3;
 	}
 
-	const infiniteGen:Function = function*():Generator<number>{
+	function* countForever():Generator<number>{
 		let i:number = 0;
 
-		while(true){
+		while( true ){
 			yield i++;
 		}
 	}
 
-	const
-		foo:Generator<number> = finiteGen(),
-		bar:Generator<number> = infiniteGen(),
-		foobar:IteratorResult<number> = finiteGen().return(finiteGen().next().value),
-		boofar:IteratorResult<number> = infiniteGen().next()
-	;
+	ava.true(isGenerator(countToThree()));
+	ava.true(isGenerator(countForever()));
 
-	assert.true(_.isGenerator(foo));
-
-	assert.true(_.isGenerator(bar));
-
-	assert.false(_.isGenerator(foobar));
-
-	assert.false(_.isGenerator(boofar));
+	// neither the generator function nor its results are generators
+	ava.false(isGenerator(countToThree));
+	ava.false(isGenerator(countToThree().next()));
+	ava.false(isGenerator(countForever().return(42)));
 });
 
 
 
-test('isIterator', (assert:ExecutionContext):void => {
-	function* finiteGen():Generator<number>{
-		yield 1;
-		yield 2;
-		yield 3;
-	}
+test('isIterator', (ava:ExecutionContext):void => {
+	ava.true(isIterator([1, 2, 3].values()));
+	ava.true(isIterator('bar'.matchAll(/bar/g)));
 
-	const
-		foo:ArrayIterator<number> = Array.from(finiteGen()).values(),
-		bar:RegExpStringIterator<RegExpExecArray> = 'bar'.matchAll(/bar/g),
-		foobar:Set<any> = new Set([1, 2, 3, {}, []]),
-		boofar:string = 'boofar'
-	;
-
-	assert.true(_.isIterator(foo));
-
-	assert.true(_.isIterator(bar));
-
-	assert.false(_.isIterator(foobar));
-
-	assert.false(_.isIterator(boofar));
+	// iterables are no iterators themselves
+	ava.false(isIterator(new Set([1, 2, 3])));
+	ava.false(isIterator('bar'));
 });
 
 
 
-test('isRegExp', (assert:ExecutionContext):void => {
-	const
-		foo:RegExp = /^foo$/,
-		bar:RegExp = new RegExp('^bar$'),
-		foobar:string = '^foobar$',
-		boofar:number = 42
-	;
+test('isRegExp', (ava:ExecutionContext):void => {
+	ava.true(isRegExp(/^foo$/));
+	ava.true(isRegExp(new RegExp('^bar$')));
 
-	assert.true(_.isRegExp(foo));
-
-	assert.true(_.isRegExp(bar));
-
-	assert.false(_.isRegExp(foobar));
-
-	assert.false(_.isRegExp(boofar));
+	ava.false(isRegExp('^foo$'));
+	ava.false(isRegExp(42));
 });
 
 
 
-test('isSet', (assert:ExecutionContext):void => {
-	const
-		foo:Set<any> = new Set([1, 2, 3, {}, []]),
-		bar:Set<any> = new Set(Array.from(new Set([1, 2, 3, {}, []]))),
-		foobar:Array<any> = [1, 2, 3, {}, []],
-		boofar:WeakSet<Date> = new WeakSet()
-	;
-	boofar.add(new Date());
+test('isSet', (ava:ExecutionContext):void => {
+	ava.true(isSet(new Set([1, 2, 3])));
+	ava.true(isSet(new Set(Array.from(new Set([1, 2, 3])))));
 
-	assert.true(_.isSet(foo));
-
-	assert.true(_.isSet(bar));
-
-	assert.false(_.isSet(foobar));
-
-	assert.false(_.isSet(boofar));
+	ava.false(isSet([1, 2, 3]));
+	ava.false(isSet(new WeakSet([new Date()])));
 });
 
 
 
-test('isWeakSet', (assert:ExecutionContext):void => {
-	const
-		foo:WeakSet<any> = new WeakSet([{}, [], new Date()]),
-		bar:WeakSet<any> = new WeakSet(Array.from(new Set([{}, [], new Date()]))),
-		foobar:Array<any> = [1, 2, 3, {}, []],
-		boofar:Set<any> = new Set([1, 2, 3, {}, []])
-	;
+test('isWeakSet', (ava:ExecutionContext):void => {
+	ava.true(isWeakSet(new WeakSet([{}, [], new Date()])));
+	ava.true(isWeakSet(new WeakSet(Array.from(new Set([{}, [], new Date()])))));
 
-	assert.true(_.isWeakSet(foo));
-
-	assert.true(_.isWeakSet(bar));
-
-	assert.false(_.isWeakSet(foobar));
-
-	assert.false(_.isWeakSet(boofar));
+	ava.false(isWeakSet([{}, [], new Date()]));
+	ava.false(isWeakSet(new Set([1, 2, 3])));
 });
 
 
 
-test('isMap', (assert:ExecutionContext):void => {
-	const
-		foo:Map<string,string> = new Map(Object.entries({a : 'a', b : 'b', c : 'c'})),
-		bar:Map<Symbol,string> = new Map(),
-		foobar:Record<string,string> = {a : 'a', b : 'b', c : 'c'},
-		boofar:WeakMap<object,string> = new WeakMap()
-	;
-	boofar.set({}, 'boofar');
-	bar.set(Symbol('bar'), 'bar');
+test('isMap', (ava:ExecutionContext):void => {
+	ava.true(isMap(new Map(Object.entries({a : 'a', b : 'b'}))));
+	ava.true(isMap(new Map([[Symbol('key'), 'value']])));
 
-	assert.true(_.isMap(foo));
-
-	assert.true(_.isMap(bar));
-
-	assert.false(_.isMap(foobar));
-
-	assert.false(_.isMap(boofar));
+	ava.false(isMap({a : 'a', b : 'b'}));
+	ava.false(isMap(new WeakMap([[{}, 'value']])));
 });
 
 
 
-test('isWeakMap', (assert:ExecutionContext):void => {
-	const
-		foo:WeakMap<Object|Array<any>|Date,string> = new WeakMap(),
-		bar:WeakMap<Object,string> = new WeakMap(),
-		foobar:Record<string,string> = {a : 'a', b : 'b', c : 'c'},
-		boofar:Map<string,string> = new Map(Object.entries({a : 'a', b : 'b', c : 'c'}))
-	;
-	foo.set({}, 'a');
-	foo.set([], 'b');
-	foo.set(new Date(), 'c');
-	bar.set({}, 'bar');
+test('isWeakMap', (ava:ExecutionContext):void => {
+	ava.true(isWeakMap(new WeakMap<object,string>([[{}, 'a'], [[], 'b'], [new Date(), 'c']])));
+	ava.true(isWeakMap(new WeakMap()));
 
-	assert.true(_.isWeakMap(foo));
-
-	assert.true(_.isWeakMap(bar));
-
-	assert.false(_.isWeakMap(foobar));
-
-	assert.false(_.isWeakMap(boofar));
+	ava.false(isWeakMap({a : 'a', b : 'b'}));
+	ava.false(isWeakMap(new Map(Object.entries({a : 'a', b : 'b'}))));
 });
 
 
 
-test('isDocument', (assert:ExecutionContext):void => {
-	const
-		foo:Document = window.document,
-		bar:Document = window.parent.document,
-		foobar:Window = window,
-		boofar:HTMLElement = document.body
-	;
+test('isDocument', (ava:ExecutionContext):void => {
+	ava.true(isDocument(document));
+	// in a frame, the parent's document; in jsdom, the parent is the window itself
+	ava.true(isDocument(window.parent.document));
 
-	assert.true(_.isDocument(foo));
-
-	assert.true(_.isDocument(bar));
-
-	assert.false(_.isDocument(foobar));
-
-	assert.false(_.isDocument(boofar));
+	ava.false(isDocument(window));
+	ava.false(isDocument(document.body));
 });
 
 
 
-test('isElement', (assert:ExecutionContext):void => {
-	const
-		foo:Document = document,
-		bar:HTMLElement = document.body,
-		foobar:HTMLElement = document.querySelector('body'),
-		boo:HTMLElement = document.createElement('div'),
-		far:CustomEvent = new CustomEvent('test'),
-		boofar:Record<string,number> = {a : 1}
-	;
+test('isElement', (ava:ExecutionContext):void => {
+	ava.true(isElement(document.body));
+	ava.true(isElement(document.querySelector('body')));
+	ava.true(isElement(document.createElement('div')));
 
-	assert.false(_.isElement(foo));
-
-	assert.true(_.isElement(bar));
-
-	assert.true(_.isElement(foobar));
-
-	assert.true(_.isElement(boo));
-
-	assert.false(_.isElement(far));
-
-	assert.false(_.isElement(boofar));
+	ava.false(isElement(document));
+	ava.false(isElement(new CustomEvent('test')));
+	ava.false(isElement({a : 1}));
 });
 
 
 
-test('isSvg', (assert:ExecutionContext):void => {
-	const outerNode:HTMLElement = document.createElement('div');
-	outerNode.innerHTML = exampleSVG;
+test('isSvg', (ava:ExecutionContext):void => {
+	const container:HTMLElement = document.createElement('div');
+	container.innerHTML = exampleSvg;
 
-	const
-		foo:Document = document,
-		foobar:HTMLElement = document.querySelector('body'),
-		svg:Node = outerNode.firstChild
-	;
+	ava.true(isSvg(container.querySelector('svg')));
 
-	assert.false(_.isSvg(foo));
-
-	assert.false(_.isSvg(foobar));
-
-	assert.true(_.isSvg(svg));
+	// an element named svg is no svg without the svg namespace
+	ava.false(isSvg(document.createElement('svg')));
+	ava.false(isSvg(document.body));
+	ava.false(isSvg(document));
 });
 
 
 
-test('isCollection', (assert:ExecutionContext):void => {
-	const
-		foo:HTMLCollection = document.body.children,
-		bar:HTMLCollection = document.body.appendChild(document.createElement('div')).parentNode.children,
-		foobar:NodeList = document.body.childNodes,
-		boofar:Array<HTMLElement> = [document.body]
-	;
+test('isCollection', (ava:ExecutionContext):void => {
+	const container:HTMLElement = document.body.appendChild(document.createElement('div'));
 
-	assert.true(_.isCollection(foo));
+	ava.true(isCollection(document.body.children));
+	ava.true(isCollection(container.children));
 
-	assert.true(_.isCollection(bar));
-
-	assert.false(_.isCollection(foobar));
-
-	assert.false(_.isCollection(boofar));
+	ava.false(isCollection(document.body.childNodes));
+	ava.false(isCollection([document.body]));
 });
 
 
 
-test('isNodeList', (assert:ExecutionContext):void => {
-	const
-		foo:NodeList = document.body.childNodes,
-		bar:NodeList = document.body.appendChild(document.createElement('div')).parentNode.childNodes,
-		foobar:HTMLCollection = document.body.children,
-		boofar:Array<HTMLElement> = [document.body]
-	;
+test('isNodeList', (ava:ExecutionContext):void => {
+	const container:HTMLElement = document.body.appendChild(document.createElement('div'));
 
-	assert.true(_.isNodeList(foo));
+	ava.true(isNodeList(document.body.childNodes));
+	ava.true(isNodeList(container.childNodes));
+	ava.true(isNodeList(document.querySelectorAll('body')));
 
-	assert.true(_.isNodeList(bar));
-
-	assert.false(_.isNodeList(foobar));
-
-	assert.false(_.isNodeList(boofar));
+	ava.false(isNodeList(document.body.children));
+	ava.false(isNodeList([document.body]));
 });
 
 
 
-test('isWindow', (assert:ExecutionContext):void => {
-	const
-		foo:Window = window,
-		bar:Window = window.parent,
-		foobar:Document = document,
-		boofar:HTMLElement = document.body
-	;
+test('isWindow', (ava:ExecutionContext):void => {
+	ava.true(isWindow(window));
+	// in a frame, the parent window; in jsdom, the window itself
+	ava.true(isWindow(window.parent));
 
-	assert.true(_.isWindow(foo));
-
-	assert.true(_.isWindow(bar));
-
-	assert.false(_.isWindow(foobar));
-
-	assert.false(_.isWindow(boofar));
+	ava.false(isWindow(document));
+	ava.false(isWindow(document.body));
 });
 
 
 
-test('isUrl', (assert:ExecutionContext):void => {
-	const
-		foo:URL = new URL('', window.location.origin),
-		bar:URL = new URL('https://google.com'),
-		foobar:string = 'https://google.com',
-		boofar:string = window.location.origin
-	;
+test('isUrl', (ava:ExecutionContext):void => {
+	ava.true(isUrl(new URL('', window.location.origin)));
+	ava.true(isUrl(new URL('https://example.com')));
 
-	assert.true(_.isUrl(foo));
-
-	assert.true(_.isUrl(bar));
-
-	assert.false(_.isUrl(foobar));
-
-	assert.false(_.isUrl(boofar));
+	// strings are no URL objects, however they look
+	ava.false(isUrl('https://example.com'));
+	ava.false(isUrl(window.location.origin));
 });
 
 
 
-test('isUrlSearchParams', (assert:ExecutionContext):void => {
-	const
-		foo:URLSearchParams = new URLSearchParams(),
-		bar:URLSearchParams = new URL('', window.location.origin).searchParams,
-		foobar:string = '?foo=bar&bar=foo',
-		boofar:Record<string,string> = {foo : 'bar', bar : 'foo'}
-	;
+test('isUrlSearchParams', (ava:ExecutionContext):void => {
+	ava.true(isUrlSearchParams(new URLSearchParams()));
+	ava.true(isUrlSearchParams(new URL('', window.location.origin).searchParams));
 
-	assert.true(_.isUrlSearchParams(foo));
-
-	assert.true(_.isUrlSearchParams(bar));
-
-	assert.false(_.isUrlSearchParams(foobar));
-
-	assert.false(_.isUrlSearchParams(boofar));
+	ava.false(isUrlSearchParams('?foo=bar&bar=foo'));
+	ava.false(isUrlSearchParams({foo : 'bar', bar : 'foo'}));
 });
 
 
 
-test('isEventTarget', (assert:ExecutionContext):void => {
-	const
-		foo:Document = document,
-		bar:HTMLElement = document.body,
-		foobar:HTMLElement = document.querySelector('body'),
-		boo:HTMLElement = document.createElement('div'),
-		far:CustomEvent = new CustomEvent('test'),
-		boofar:Record<string,number> = {a : 1},
-		zzz:Record<string,Function> = {
-			addEventListener():void{},
-			removeEventListener():void{},
-			dispatchEvent():void{}
-		}
-	;
+test('isEventTarget', (ava:ExecutionContext):void => {
+	ava.true(isEventTarget(document));
+	ava.true(isEventTarget(document.body));
+	ava.true(isEventTarget(document.querySelector('body')));
+	ava.true(isEventTarget(document.createElement('div')));
+	ava.true(isEventTarget(new EventTarget()));
 
-	assert.true(_.isEventTarget(foo));
+	// an object with all three methods counts as well
+	ava.true(isEventTarget({
+		addEventListener():void{},
+		removeEventListener():void{},
+		dispatchEvent():void{},
+	}));
 
-	assert.true(_.isEventTarget(bar));
-
-	assert.true(_.isEventTarget(foobar));
-
-	assert.true(_.isEventTarget(boo));
-
-	assert.false(_.isEventTarget(far));
-
-	assert.false(_.isEventTarget(boofar));
-
-	assert.true(_.isEventTarget(zzz));
+	ava.false(isEventTarget(new CustomEvent('test')));
+	ava.false(isEventTarget({a : 1}));
+	ava.false(isEventTarget({addEventListener():void{}}));
 });
 
 
 
-test('isSelector', (assert:ExecutionContext):void => {
-	const
-		foo:string = 'a',
-		bar:string = '> body',
-		foobar:string = 'button.btn[data-foobar][class*="test"]',
-		boo:string = 'div ~ div',
-		far:string = '#test',
-		boofar:string = '$test',
-		zzz:number = 42
-	;
+test('isSelector', (ava:ExecutionContext):void => {
+	ava.true(isSelector('a'));
+	ava.true(isSelector('#test'));
+	ava.true(isSelector('div ~ div'));
+	ava.true(isSelector('button.btn[data-foobar][class*="test"]'));
 
-	assert.true(_.isSelector(foo));
-
-	assert.false(_.isSelector(bar));
-
-	assert.true(_.isSelector(foobar));
-
-	assert.true(_.isSelector(boo));
-
-	assert.true(_.isSelector(far));
-
-	assert.false(_.isSelector(boofar));
-
-	assert.false(_.isSelector(zzz));
-
-	assert.false(_.isSelector(null));
-
-	assert.false(_.isSelector(NaN));
+	ava.false(isSelector('> body'));
+	ava.false(isSelector('$test'));
+	ava.false(isSelector(42));
+	ava.false(isSelector(NaN));
+	ava.false(isSelector(null));
 });
 
 
 
-test('getPotentialId', (assert:ExecutionContext):void => {
-	assert.is(
-		_.getPotentialId('0666'),
-		null
+test('getPotentialId', (ava:ExecutionContext):void => {
+	// by default a positive integer without leading zeros
+	ava.is(getPotentialId('42'), '42');
+	ava.is(getPotentialId('0666'), null);
+
+	// with a prefix and a postfix around it, masked unless maskFixes is false
+	ava.is(getPotentialId('prefix-42', 'prefix-'), '42');
+	ava.is(getPotentialId('test_(42)', 'test_(', '[0-9]+', ')'), '42');
+	ava.is(getPotentialId('b42', '(a|b)', null, null, false), '42');
+	ava.is(getPotentialId('c42', '(a|b)', null, null, false), null);
+
+	// a custom id regex
+	ava.is(getPotentialId('prefix-042_postfix', 'prefix-', '[0-9]+', '_postfix'), '042');
+	ava.is(getPotentialId('prefix-042_postfix', 'prefix-', null, '_postfix'), null);
+
+	ava.throws(():void => {
+		getPotentialId('42', null, '[0-9');
+	}, {instanceOf : SyntaxError});
+});
+
+
+
+test('isPotentialId', (ava:ExecutionContext):void => {
+	ava.true(isPotentialId('666'));
+	ava.true(isPotentialId('prefix-042', 'prefix-', '[0-9]+'));
+	ava.true(isPotentialId('42_postfix', null, null, '_postfix'));
+
+	ava.false(isPotentialId('0666'));
+	ava.false(isPotentialId('prefix-042_postfix', 'prefix-', null, '_postfix'));
+});
+
+
+
+test('min', (ava:ExecutionContext):void => {
+	// the value, if it is not below the bound
+	ava.is(min(-150.5, -200), -150.5);
+	ava.is(min(13, 13), 13);
+
+	// the bound, if the value is below it
+	ava.is(min(1, 5), 5);
+	ava.is(min(42.42, 666.66), 666.66);
+	ava.is(min(-42.42, 666), 666);
+
+	// anything comparable with <
+	ava.is(min('a', 'b'), 'b');
+});
+
+
+
+test('max', (ava:ExecutionContext):void => {
+	// the value, if it is not above the bound
+	ava.is(max(-150.5, -3), -150.5);
+	ava.is(max(13, 13), 13);
+
+	// the bound, if the value is above it
+	ava.is(max(10, 5), 5);
+	ava.is(max(100000000000, 666.66), 666.66);
+	ava.is(max(666, -42.42), -42.42);
+
+	// anything comparable with >
+	ava.is(max('zzz', 'b'), 'b');
+});
+
+
+
+test('minMax', (ava:ExecutionContext):void => {
+	// the value, if it lies between the bounds
+	ava.is(minMax(1, 5, 10), 5);
+
+	// the bound the value crosses
+	ava.is(minMax(42.42, 100000000000, 666.66), 666.66);
+	ava.is(minMax(-150.5, -200, -3), -150.5);
+	ava.is(minMax('a', 'zzz', 'b'), 'b');
+
+	// both bounds may be equal
+	ava.is(minMax(13, 13, 13), 13);
+	ava.is(minMax(-42.42, 666, -42.42), -42.42);
+
+	ava.throws(():void => {
+		minMax(-100, -150, -200);
+	}, {message : 'Basic:minMax | minValue can not be larger than maxValue'});
+});
+
+
+
+test('round', (ava:ExecutionContext):void => {
+	// to full numbers by default, otherwise to the given decimals
+	ava.is(round(-666.66), -667);
+	ava.is(round(0.1), 0);
+	ava.is(round(0.55555, 3), 0.556);
+	ava.is(round(42.42, 2), 42.42);
+	ava.is(round(-42.42, 1), -42.4);
+	ava.is(round(0.55555, 10), 0.55555);
+
+	// commercial rounding: halves away from zero
+	ava.is(round(2.5), 3);
+	ava.is(round(-2.5), -3);
+	ava.is(round(-2.4), -2);
+	ava.is(round(-0.4), 0);
+
+	// as written, despite floating point
+	ava.is(round(1.005, 2), 1.01);
+	ava.is(round(1.255, 2), 1.26);
+	ava.is(round(-1.005, 2), -1.01);
+
+	// numbers in exponential notation
+	ava.is(round(1e-7, 2), 0);
+	ava.is(round(1.23e21, 2), 1.23e21);
+
+	// strings are parsed, negative precisions count as 0
+	ava.is(round('42.42', 1), 42.4);
+	ava.is(round(1234.5678, -2), 1235);
+
+	// NaN and infinite values as they are
+	ava.is(round(Infinity, 2), Infinity);
+	ava.is(round(NaN, 2), NaN);
+});
+
+
+
+test('Deferred', async (ava:ExecutionContext):Promise<void> => {
+	// resolved from outside, the handlers get the value
+	const
+		answer:Deferred<Record<string,number>> = new Deferred(),
+		statusesWhenSettled:Array<TypeDef_DeferredStatus> = [],
+		handled:Promise<number> = answer.then((value:Record<string,number>):number => value.result),
+		finalized:Promise<Record<string,number>> = answer.finally(():void => { statusesWhenSettled.push(answer.status); })
+	;
+
+	ava.is(answer.status, 'pending');
+	ava.false(answer.isSettled());
+
+	answer.resolve({result : 42});
+
+	ava.is(await handled, 42);
+	await finalized;
+	ava.deepEqual(statusesWhenSettled, ['fulfilled']);
+	ava.true(answer.isSettled());
+
+	// rejected from outside, catch gets the reason
+	const failure:Deferred<boolean> = new Deferred();
+	const caught:Promise<string> = failure.catch((error:Error):string => error.message);
+
+	failure.reject(new Error('blimey!'));
+
+	ava.is(await caught, 'blimey!');
+	ava.is(failure.status, 'rejected');
+
+	// the second handler of then handles a rejection as well
+	const refusal:Deferred<unknown> = new Deferred();
+	const refused:Promise<unknown> = refusal.then(():string => 'fulfilled', (reason:unknown):unknown => reason);
+
+	refusal.reject(42);
+
+	ava.is(await refused, 42);
+
+	// the wrapped promise works with Promise.all and the like
+	ava.deepEqual(await Promise.all([answer.promise]), [{result : 42}]);
+	ava.deepEqual(
+		(await Promise.allSettled([answer.promise, refusal.promise])).map((result:PromiseSettledResult<unknown>):string => {
+			return result.status;
+		}),
+		['fulfilled', 'rejected']
 	);
 
-	assert.is(
-		_.getPotentialId('prefix-42', 'prefix-'),
-		'42'
-	);
-
-	assert.is(
-		_.getPotentialId('prefix-042_postfix', 'prefix-', '[0-9]+', '_postfix'),
-		'042'
-	);
-
-	assert.is(
-		_.getPotentialId('prefix-042_postfix', 'prefix-', null, '_postfix'),
-		null
-	);
-});
-
-
-
-test('isPotentialId', (assert:ExecutionContext):void => {
-	assert.true(!!_.isPotentialId('666'));
-
-	assert.false(_.isPotentialId('0666'));
-
-	assert.true(!!_.isPotentialId('prefix-042', 'prefix-', '[0-9]+'));
-
-	assert.false(_.isPotentialId('prefix-042_postfix', 'prefix-', null, '_postfix'));
-
-	assert.true(!!_.isPotentialId('42_postfix', null, null, '_postfix'));
-});
-
-
-
-test('min', (assert:ExecutionContext):void => {
+	// settles once
 	const
-		foo:number = _.min(1, 5),
-		bar:number = _.min(42.42, 666.66),
-		foobar:string = _.min('a', 'b'),
-		far:number = _.min(-150.5, -200),
-		boofar:number = _.min(13, 13),
-		brafoo:number = _.min(-42.42, 666)
+		resolved:Deferred<number> = new Deferred(13),
+		rejected:Deferred<number> = new Deferred()
 	;
 
-	assert.is(foo, 5);
+	ava.is(resolved.provision, 13);
+	ava.is(resolved.status, 'pending');
 
-	assert.is(bar, 666.66);
+	resolved.resolve(42);
+	resolved.reject(new Error('too late'));
+	resolved.resolve(23);
+	ava.is(resolved.status, 'fulfilled');
+	ava.is(await resolved.promise, 42);
 
-	assert.is(foobar, 'b');
+	rejected.reject(new Error('first'));
+	rejected.resolve(42);
+	ava.is(rejected.status, 'rejected');
+	await ava.throwsAsync(rejected.promise, {message : 'first'});
 
-	assert.is(far, -150.5);
-
-	assert.is(boofar, 13);
-
-	assert.is(brafoo, 666);
-});
-
-
-
-test('max', (assert:ExecutionContext):void => {
+	// follows a thenable
 	const
-		foo:number = _.max(10, 5),
-		bar:number = _.max(100000000000, 666.66),
-		foobar:string = _.max('zzz', 'b'),
-		far:number = _.max(-150.5, -3),
-		boofar:number = _.max(13, 13),
-		brafoo:number = _.max(666, -42.42)
+		fulfilling:Deferred<number> = new Deferred(),
+		rejecting:Deferred<number> = new Deferred(),
+		inner:Deferred<number> = new Deferred()
 	;
 
-	assert.is(foo, 5);
+	fulfilling.resolve(inner.promise);
+	rejecting.resolve(Promise.reject(new Error('inner')));
+	ava.is(fulfilling.status, 'pending');
+	ava.is(rejecting.status, 'pending');
 
-	assert.is(bar, 666.66);
+	// a reject after the first resolve changes nothing, even while the status is still pending
+	fulfilling.reject(new Error('too late'));
 
-	assert.is(foobar, 'b');
+	inner.resolve(42);
+	ava.is(await fulfilling.promise, 42);
+	ava.is(fulfilling.status, 'fulfilled');
 
-	assert.is(far, -150.5);
+	await ava.throwsAsync(rejecting.promise, {message : 'inner'});
+	ava.is(rejecting.status, 'rejected');
 
-	assert.is(boofar, 13);
+	const finallyResult:number = await fulfilling.finally(():number => 23);
+	ava.is(finallyResult, 42);
 
-	assert.is(brafoo, -42.42);
-});
-
-
-
-test('minMax', (assert:ExecutionContext):void => {
+	// methods passed on alone stay bound to their Deferred
 	const
-		foo:number = _.minMax(1, 5, 10),
-		bar:number = _.minMax(42.42, 100000000000, 666.66),
-		foobar:string = _.minMax('a', 'zzz', 'b'),
-		boo:Array<number> = [-100, -150, -200],
-		far:number = _.minMax(-150.5, -200, -3),
-		boofar:number = _.minMax(13, 13, 13),
-		brafoo:number = _.minMax(-42.42, 666, -42.42)
+		passedResolved:Deferred<number> = new Deferred(),
+		passedRejected:Deferred<number> = new Deferred(),
+		{resolve, isSettled}:Deferred<number> = passedResolved
 	;
 
-	assert.is(foo, 5);
+	resolve(42);
+	ava.true(isSettled());
+	ava.is(await passedResolved.promise, 42);
 
-	assert.is(bar, 666.66);
-
-	assert.is(foobar, 'b');
-
-	assert.throws(():void => { _.minMax(boo[0], boo[1], boo[2]); });
-
-	assert.is(far, -150.5);
-
-	assert.is(boofar, 13);
-
-	assert.is(brafoo, -42.42);
+	await Promise.reject(new Error('passed')).catch(passedRejected.reject);
+	ava.is(passedRejected.status, 'rejected');
+	await ava.throwsAsync(passedRejected.promise, {message : 'passed'});
 });
 
 
 
-test('round', (assert:ExecutionContext):void => {
-	const
-		foo:number = _.round(0.55555, 3),
-		bar:number = _.round(42.42, 2),
-		foobar:number = _.round(-42.42, 1),
-		far:number = _.round(-666.66),
-		boofar:number = _.round(0.55555, 10),
-		brafoo:number = _.round(0.1)
-	;
-
-	assert.is(foo, 0.556);
-
-	assert.is(bar, 42.42);
-
-	assert.is(foobar, -42.4);
-
-	assert.is(far, -667);
-
-	assert.is(boofar, 0.55555);
-
-	assert.is(brafoo, 0);
-});
-
-
-
-class Deferred<T> extends _.Deferred<T> {}
-test('Deferred', (assert:ExecutionContext):Promise<void> => {
-	return new Promise(function(resolve:() => void, reject:() => void):void{
-		const
-			foo:Deferred<Record<string,number>> = new _.Deferred(),
-			bar = new _.Deferred(),
-			baz = new _.Deferred()
-		;
-
-		let endCount:number = 0;
-		function end(success:boolean):void{
-			endCount++;
-
-			if( !success ){
-				reject();
-			} else if( endCount === 6 ){
-				resolve();
-			}
-		}
-
-		foo
-			.then((value:Record<string,number>):void => {
-				assert.is(value.result, 42);
-				end(value.result === 42);
-			})
-			.catch(():void => { end(false); })
-			.finally(():void => {
-				end(foo.status === 'fulfilled');
-			})
-		;
-
-		bar.catch((error:Error):void => {
-			assert.is(error.message, 'blimey!');
-			end(error.message === 'blimey!');
-		});
-
-		baz.then(
-			():void => {
-				end(false);
-			},
-			(reason:number):void => {
-				assert.is(reason, 42);
-				end(reason === 42);
-			}
-		);
-
-		Promise.all([foo.promise]).then(():void => { end(true); });
-		Promise.allSettled([foo.promise, baz.promise]).then(():void => { end(true); });
-
-		assert.false(bar.isSettled());
-		foo.resolve({result : 42});
-		bar.reject(new Error('blimey!'));
-		bar.resolve(true);
-		baz.reject(42);
-		assert.true(bar.isSettled());
-	});
-});
-
-
-
-class Observable<T> extends _.Observable<T> {}
-test('Observable', (assert:ExecutionContext):void => {
+test('Observable', (ava:ExecutionContext):void => {
 	let changeCount:number = 0;
 
 	const
-		foo:Observable<number> = new _.Observable(42),
-		fooSubscription:(current?:number,old?:number) => void = foo.subscribe(():void => {
+		counter:Observable<number> = new Observable(42),
+		counterSubscription:TypeDef_ObservableSubscription<number> = counter.subscribe(():void => {
 			changeCount++;
 		}),
-		bar = new _.Observable({bar : 13}),
-		barSubscription:(current?:Record<string,number>,old?:Record<string,number>) => void = bar.subscribe(():void => {
+		position:Observable<{x:number}> = new Observable({x : 13}),
+		positionSubscription:TypeDef_ObservableSubscription<{x:number}> = position.subscribe(():void => {
 			changeCount++;
 		})
 	;
 
-	assert.is(foo.getValue(), 42);
-	foo.setValue(42);
-	foo.setValue(42, true);
-	foo.setValue(23);
-	assert.is(foo.getValue(), 23);
+	// setting the same value is no change, unless forced
+	ava.is(counter.getValue(), 42);
+	counter.setValue(42);
+	ava.is(changeCount, 0);
+	counter.setValue(42, true);
+	counter.setValue(23);
+	ava.is(changeCount, 2);
+	ava.is(counter.getValue(), 23);
 
-	assert.throws(
-		// @ts-ignore
-		():void => { foo.subscribe(42); },
-		{message : /must be function/}
-	);
+	// a new object is a change
+	position.setValue({x : 42});
+	ava.is(position.getValue().x, 42);
+	ava.is(changeCount, 3);
 
-	bar.setValue({bar : 42});
-	assert.is(bar.getValue().bar, 42);
+	ava.throws(():void => {
+		// @ts-expect-error: no function on purpose
+		counter.subscribe(42);
+	}, {message : /must be function/});
 
-	foo.unsubscribe(fooSubscription);
-	foo.setValue(1);
-	foo.setValue(2);
-	foo.setValue(3);
+	// unsubscribed, changes run nothing
+	counter.unsubscribe(counterSubscription);
+	counter.setValue(1);
+	counter.setValue(2);
+	ava.is(changeCount, 3);
 
-	// @ts-ignore
-	bar.unsubscribe(fooSubscription);
-	bar.setValue({bar : 1});
+	// another observable's subscription unsubscribes nothing
+	// @ts-expect-error: a subscription of another observable on purpose
+	position.unsubscribe(counterSubscription);
+	position.setValue({x : 1});
+	ava.is(changeCount, 4);
 
-	assert.is(changeCount, 4);
+	position.unsubscribe(positionSubscription);
+	position.setValue({x : 2});
+	ava.is(changeCount, 4);
+
+	// compares with Object.is
+	const
+		changes:Array<[number|undefined, number|undefined]> = [],
+		measurement:Observable<number> = new Observable(NaN)
+	;
+
+	measurement.subscribe((newValue?:number, oldValue?:number):void => {
+		changes.push([newValue, oldValue]);
+	});
+
+	measurement.setValue(NaN);
+	measurement.setValue(0);
+	measurement.setValue(-0);
+	measurement.setValue(-0);
+
+	ava.deepEqual(changes, [[0, NaN], [-0, 0]]);
+
+	// stops at a throwing subscription
+	const
+		calls:Array<string> = [],
+		status:Observable<string> = new Observable('a'),
+		throwing:TypeDef_ObservableSubscription<string> = ():void => {
+			calls.push('throwing');
+			throw new Error('subscription failed');
+		}
+	;
+
+	status.subscribe(():void => { calls.push('first'); });
+	status.subscribe(throwing);
+	status.subscribe(throwing);
+	status.subscribe(():void => { calls.push('last'); });
+
+	ava.throws(():void => { status.setValue('b'); }, {message : 'subscription failed'});
+	ava.deepEqual(calls, ['first', 'throwing']);
+	ava.is(status.getValue(), 'b');
+	ava.is(`${status}`, 'b');
 });

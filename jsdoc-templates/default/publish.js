@@ -164,8 +164,9 @@ function addSignatureReturns(f) {
     if (f.returns) {
         returnTypes = addNonParamAttributes(f.returns);
     }
+    // annex: <wbr> lets long type unions wrap after each "|" instead of overflowing the page
     if (returnTypes.length) {
-        returnTypesString = util.format( ' &rarr; %s{%s}', attribsString, returnTypes.join('|') );
+        returnTypesString = util.format( ' &rarr; %s{%s}', attribsString, returnTypes.join('|<wbr>') );
     }
 
     f.signature = '<span class="signature">' + (f.signature || '') + '</span>' +
@@ -176,7 +177,7 @@ function addSignatureTypes(f) {
     var types = f.type ? buildItemTypeStrings(f) : [];
 
     f.signature = (f.signature || '') + '<span class="type-signature">' +
-        (types.length ? ' :' + types.join('|') : '') + '</span>';
+        (types.length ? ' :' + types.join('|<wbr>') : '') + '</span>';
 }
 
 function addAttribs(f) {
@@ -525,6 +526,23 @@ exports.publish = function(taffyData, opts, tutorials) {
         }
     });
 
+    // annex: types are written by their short name (TypeDef_Deferred), the name TypeScript resolves, while jsdoc
+    // knows typedefs by their long name (Basic.TypeDef_Deferred); registering the short name as well links them,
+    // unless it is taken or ambiguous, since a short name only links where it names exactly one typedef
+    var typedefUrlsByName = {};
+    data({kind: 'typedef'}).each(function(doclet) {
+        if (doclet.name !== doclet.longname) {
+            var urls = typedefUrlsByName[doclet.name] || (typedefUrlsByName[doclet.name] = []);
+            urls.push(helper.longnameToUrl[doclet.longname]);
+        }
+    });
+    Object.keys(typedefUrlsByName).forEach(function(name) {
+        var urls = typedefUrlsByName[name].filter(function(url, index, all) { return all.indexOf(url) === index; });
+        if (urls.length === 1 && !hasOwnProp.call(helper.longnameToUrl, name)) {
+            helper.registerLink(name, urls[0]);
+        }
+    });
+
     data().each(function(doclet) {
         var url = helper.longnameToUrl[doclet.longname];
 
@@ -544,6 +562,12 @@ exports.publish = function(taffyData, opts, tutorials) {
 
     // do this after the urls have all been generated
     data().each(function(doclet) {
+        // annex: a class is placed in its module's namespace by @memberof and @alias, which jsdoc reads as an
+        // instance member, so the header would read "Basic:Deferred#Deferred"; a class is never an instance member
+        if (doclet.kind === 'class' && doclet.scope === 'instance') {
+            doclet.scope = 'static';
+        }
+
         doclet.ancestors = getAncestorLinks(doclet);
 
         if (doclet.kind === 'member') {

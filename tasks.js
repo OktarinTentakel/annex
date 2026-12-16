@@ -2,7 +2,7 @@
  * ~TASKS~
  *
  * Build, serve and document annex, run by tasuku. Pick a task with --task:
- * - build: minify source/ into dist/ and update the examples' copies of both
+ * - build: minify source/ into dist/, update the examples' copies of both, and generate the declarations in types/
  * - docs: render the jsdoc reference into docs/documentation/
  * - start: build and document, serve docs/ with live reload, and do both again on changes to source/
  *
@@ -28,11 +28,13 @@ import {log, formatTime} from './tasks/log.js';
 import {
 	ROOT_DIR,
 	SOURCE_DIR,
+	TYPES_DIR,
 	DOCS_DIR,
 	PACKAGE_JSON,
 	toRepositoryPath,
 } from './tasks/files.js';
 import {buildDist} from './tasks/dist.js';
+import {buildTypes} from './tasks/types.js';
 import {EXAMPLES_DIR, EXAMPLES_LIBRARY_DIR, copyLibraryToExamples} from './tasks/examples.js';
 import {DOCUMENTATION_DIR, renderDocumentation} from './tasks/documentation.js';
 
@@ -207,6 +209,22 @@ function build(){
 
 
 
+function generateTypes(){
+	return task('generating types/', async ({setStatus, setOutput}) => {
+		setStatus('generating');
+
+		const {declarationNames, brokenModuleNames} = await buildTypes();
+
+		setStatus('generated');
+		setOutput(
+			`${declarationNames.length} declarations in ${toRepositoryPath(TYPES_DIR)}/`
+			+ ((brokenModuleNames.length > 0) ? `\n  not compiling yet, awaiting rework: ${brokenModuleNames.join(', ')}` : '')
+		);
+	}, {showTime : true});
+}
+
+
+
 function buildDocs(){
 	return task('rendering documentation', async ({setStatus, setOutput}) => {
 		setStatus('rendering');
@@ -273,8 +291,12 @@ function watch(server){
 					try {
 						setStatus('rebuilding');
 						await buildLibrary();
+						await buildTypes();
 						await renderDocumentation();
-						fReport(`${eventMessage} -> rebuilt dist/ and ${toRepositoryPath(DOCUMENTATION_DIR)}/, reloading`);
+						fReport(
+							`${eventMessage} -> rebuilt dist/, ${toRepositoryPath(TYPES_DIR)}/ and ${toRepositoryPath(DOCUMENTATION_DIR)}/,`
+							+ ' reloading'
+						);
 						setStatus('watching');
 						server.reload();
 					} catch(error){
@@ -306,6 +328,7 @@ switch( TASK ){
 	case 'build':
 		showStartUpDisplay();
 		await build();
+		await generateTypes();
 	break;
 
 	case 'docs':
@@ -320,7 +343,7 @@ switch( TASK ){
 		const server = browserSync.create();
 
 		// a module that does not build or document must not keep the server down, the watcher retries on the next save
-		for( const fPrepare of [build, buildDocs] ){
+		for( const fPrepare of [build, generateTypes, buildDocs] ){
 			try {
 				await fPrepare();
 			} catch(error){

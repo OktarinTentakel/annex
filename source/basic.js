@@ -3,6 +3,8 @@
  */
 
 /**
+ * Type checks, value guards and small helpers the other modules build on.
+ *
  * @namespace Basic
  */
 
@@ -16,6 +18,16 @@ import {log, warn} from './logging.js';
 
 
 
+//###[ DATA ]###########################################################################################################
+
+const DEFERRED_STATUSES = {
+	pending : 'pending',
+	fulfilled : 'fulfilled',
+	rejected : 'rejected',
+};
+
+
+
 //###[ EXPORTS ]########################################################################################################
 
 /**
@@ -23,21 +35,23 @@ import {log, warn} from './logging.js';
  */
 
 /**
- * Classical assert method.
- * If the condition is falsy, throw assert exception.
+ * Throws an error with the given message if the condition is falsy.
  *
- * @param {boolean} condition - if true the assertion is successful
- * @param {string} [message='assert exception: assertion failed'] - the message to display if assertion fails
- * @throws {Error} assert exception
+ * Use it to guard arguments and states early, with a message naming module, function and problem
+ * (`Module:function | what went wrong`), so a failure says where it comes from.
+ *
+ * @param {*} condition - the condition to check, the assertion fails if it is falsy
+ * @param {string} [message='assert exception: assertion failed'] - the message of the error if the assertion fails
+ * @throws {Error} carrying the message, if the condition is falsy
  *
  * @memberof Basic:assert
  * @alias assert
  * @example
- * function set(name, value){
- *   assert(name.length > 0);
- *   assert(isPlainObject(value), 'error: value must be plain object');
- *   ...
- * }
+ * assert(isPlainObject({size : 'xl'}), 'Cart:addItem | options must be a plain object');
+ * //=> nothing happens
+ *
+ * assert(isInt(1.5), 'Cart:addItem | quantity must be an integer');
+ * //=> throws Error('Cart:addItem | quantity must be an integer')
  */
 export function assert(condition, message){
 	if( !condition ){
@@ -53,27 +67,41 @@ export function assert(condition, message){
  */
 
 /**
- * Attempt to compute contents of closure and catch all occurring exceptions.
+ * The code attempt executes, called without arguments, its result is ignored.
+ *
+ * @callback TypeDef_AttemptClosure
+ * @returns {*} anything, the result is ignored
+ *
+ * @memberof Basic
+ */
+
+/**
+ * Attempts to compute contents of closure and catch all occurring exceptions.
  * The boolean result tells you if the operation was successful or not.
  *
  * This is most helpful when used to test value conversions or other atomic/singular operations, where it
  * is just important if something isolated works or not.
  *
  * Do not encapsulate complex code in the closure and mind recursively occurring exceptions!
+ * The closure runs synchronously: an async closure counts as successful, its rejection is not caught.
  *
- * @param {function():*} closure - the code to test
+ * @param {TypeDef_AttemptClosure} closure - the code to test
  * @returns {boolean} true if no exception occurred
  * @throws {Error} if closure is not a function
  *
  * @memberof Basic:attempt
  * @alias attempt
  * @example
- * if( !attempt(function(){ foobar(); }) ){
- *   console.log('foobar cannot be executed!');
- * }
+ * attempt(() => JSON.parse('{"a" : 1}'));
+ * //=> true
+ *
+ * attempt(() => JSON.parse('{a : 1}'));
+ * //=> false
  */
 export function attempt(closure){
-	assert(isFunction(closure), `${MODULE_NAME}:attempt | closure is no function`);
+	const __methodName__ = 'attempt';
+
+	assert(isFunction(closure), `${MODULE_NAME}:${__methodName__} | closure is no function`);
 
 	try {
 		closure();
@@ -91,19 +119,24 @@ export function attempt(closure){
  */
 
 /**
- * Check if arguments(s) is/are have a value being neither undefined nor null (not "nullish").
+ * Checks if all arguments have a value, being neither undefined nor null (not "nullish").
+ * Called without arguments, there is nothing that has a value, so the result is false.
  *
  * @param {...*} args - arguments to check for values
- * @returns {boolean} true if all arguments have a value, no given args return false
+ * @returns {boolean} true if all arguments have a value
  *
  * @memberof Basic:hasValue
  * @alias hasValue
+ * @see isNullish
  * @example
- * function set(name, value){
- *   if( hasValue(name, value) ){
- *     ...
- *   }
- * }
+ * hasValue(0, '', false);
+ * //=> true
+ *
+ * hasValue(1, null);
+ * //=> false
+ *
+ * hasValue();
+ * //=> false
  */
 export function hasValue(...args){
 	if( args.length === 0 ) return false;
@@ -130,11 +163,12 @@ export function hasValue(...args){
  * - Arrays return their length
  * - Sets and Maps return their size
  * - Strings return their (character) length
- * - Iterators return the length of their value list
+ * - Iterators and generators return the number of their remaining values, which consumes them
  * - Objects return the length of their value list
  * - any object implementing .values() returns the length of the returned value list
+ * - everything else returns null
  *
- * @param {Object.<string,*>|Array|Set|Map|Iterable|string} target - a collection/value to determine the size of
+ * @param {*} target - a collection/value to determine the size of
  * @param {boolean} [countStringCharacters=true] - if we want to determine the length of a string, we'd normally
  *   like to count actual characters, but length normally returns the technical length counting more than one for
  *   Unicode chars, set this to "false" to use technical length instead of characters
@@ -188,6 +222,7 @@ export function size(target, countStringCharacters=true){
 		break;
 
 		case 'iterator':
+		case 'generator':
 			res = Array.from(target).length;
 		break;
 
@@ -215,10 +250,11 @@ export function size(target, countStringCharacters=true){
  */
 
 /**
- * Check if arguments represent "empty" (undefined, null, '', 0, [], {} or an empty Set/Map) values.
- * Will return true if all arguments are considered empty.
+ * Checks if arguments represent "empty" (undefined, null, '', 0, [], {} or an empty Set/Map) values.
+ * Will return true if all arguments are considered empty, which includes calling it without any.
+ * NaN, false and 0n are not empty by default.
  *
- * You can supply additional non-empty values by providing an object having the key "__empty__" as
+ * You can supply additional empty values by providing an object having the key "__empty__" as
  * any single parameter. Multiple occurrences will be merged.
  *
  * @param {...*} args - arguments to check for "emptiness"
@@ -226,15 +262,17 @@ export function size(target, countStringCharacters=true){
  *
  * @memberof Basic:isEmpty
  * @alias isEmpty
+ * @see isNullish
+ * @see size
  * @example
- * function set(name, value){
- *   if(
- *     isEmpty(fooBar)
- *     || isEmpty({'__empty__' : [false, '0']}, someArray, someSet, someString, value)
- *   ){
- *     ...
- *   }
- * }
+ * isEmpty('', [], {}, new Map());
+ * //=> true
+ *
+ * isEmpty(0, 'a');
+ * //=> false
+ *
+ * isEmpty({__empty__ : [false, '0']}, false, '0', null);
+ * //=> true
  */
 export function isEmpty(...args){
 	let
@@ -269,8 +307,8 @@ export function isEmpty(...args){
  */
 
 /**
- * Check if arguments represent "nullish" (undefined or null) values.
- * Will return true if all arguments are considered nullish.
+ * Checks if arguments represent "nullish" (undefined or null) values.
+ * Will return true if all arguments are considered nullish, which includes calling it without any.
  *
  * You can supply additional nullish values by providing an object having the key "__nullish__" as
  * any single parameter. Multiple occurrences will be merged.
@@ -280,15 +318,17 @@ export function isEmpty(...args){
  *
  * @memberof Basic:isNullish
  * @alias isNullish
+ * @see hasValue
+ * @see isEmpty
  * @example
- * function set(name, value){
- *   if(
- *     isNullish(fooBar)
- *     || isNullish({'__nullish__' : [0, false]}, value1, value2, value3)
- *   ){
- *     ...
- *   }
- * }
+ * isNullish(undefined, null);
+ * //=> true
+ *
+ * isNullish(null, 0);
+ * //=> false
+ *
+ * isNullish({__nullish__ : [0, false]}, null, 0, false);
+ * //=> true
  */
 export function isNullish(...args){
 	let
@@ -320,20 +360,25 @@ export function isNullish(...args){
 
 /**
  * "Validates" an object in a very basic way by checking if all given members are present and are not nullish.
+ * A nullish object has no members at all.
  *
- * @param {Object.<string,*>} obj - the object to check
- * @param {Array.<string>} memberNames - the names of the members/properties to check
+ * @param {*} obj - the object to check
+ * @param {string|Array.<string>} memberNames - the name(s) of the members/properties to check
  * @param {boolean} [verbose=false] - defines if missing members should be printed to console
  * @returns {boolean} true if all memberNames present and not nullish
  *
  * @memberof Basic:hasMembers
  * @alias hasMembers
+ * @see hasValue
  * @example
- * function pat(kitten){
- *   if( hasMembers(kitten, ['fluff', 'meow', 'scratch']) ){
- *     ...
- *   }
- * }
+ * hasMembers({fluff : true, meow : 'loud'}, ['fluff', 'meow']);
+ * //=> true
+ *
+ * hasMembers({fluff : true, meow : null}, ['fluff', 'meow']);
+ * //=> false
+ *
+ * hasMembers(null, 'fluff');
+ * //=> false
  */
 export function hasMembers(obj, memberNames, verbose=false){
 	memberNames = orDefault(memberNames, [], 'arr');
@@ -342,7 +387,7 @@ export function hasMembers(obj, memberNames, verbose=false){
 	let res = true;
 
 	memberNames.forEach(memberName => {
-		if( !hasValue(obj[`${memberName}`]) ){
+		if( !hasValue(obj?.[`${memberName}`]) ){
 			if( verbose ){
 				log().info(`${MODULE_NAME}:hasMembers | missing member ${memberName}`);
 			}
@@ -361,9 +406,22 @@ export function hasMembers(obj, memberNames, verbose=false){
  */
 
 /**
- * Checks if a value is empty (null and undefined by default), and if so, returns a default value instead.
- * Define a caster to force the value into a certain data type, defined by that caster.
- * The basic use case for this would be streamlining function arguments before usage.
+ * A custom caster for orDefault, transforming a value that is not considered empty.
+ *
+ * @callback TypeDef_OrDefaultCaster
+ * @param {*} value - the value to transform
+ * @returns {*} the transformed value
+ *
+ * @memberof Basic
+ */
+
+/**
+ * Returns a default value instead of an empty one: undefined, null and any additional empty values given.
+ * Define a caster to force a value that is not empty into a certain data type.
+ * The basic use case for this is streamlining function arguments before usage.
+ *
+ * The caster only applies to values that are not considered empty, and its result is not checked again:
+ * `orDefault('abc', 42, 'int')` returns NaN, not 42. Caster names are case-insensitive.
  *
  * @param {*} value - the value to evaluate
  * @param {*} defaultValue - the default value to use if the value is considered empty
@@ -372,20 +430,28 @@ export function hasMembers(obj, memberNames, verbose=false){
  *     |"bool"|"boolean"
  *     |"float"
  *     |"arr"|"array"
- *     |function(*):*
+ *     |TypeDef_OrDefaultCaster
  *   } [caster=null] - either a default caster by (string) name or a function getting the value and returning the
- *   transformed value
+ *   transformed value, anything else leaves the value as it is
  * @param {?Array.<*>} [additionalEmptyValues=null] - if set, provides a list of additional values to be
  *   considered empty, apart from undefined and null
  * @returns {*} (cast) value or defaultValue
  *
  * @memberof Basic:orDefault
  * @alias orDefault
+ * @see isNullish
  * @example
- * function set(name, value){
- *   name = orDefault(name, 'kittens!', 'string', ['', 'none']);
- *   value = orDefault(value, 42, 'int');
- * }
+ * orDefault(undefined, 42);
+ * //=> 42
+ *
+ * orDefault('13', 42, 'int');
+ * //=> 13
+ *
+ * orDefault('none', 'kittens!', 'string', ['', 'none']);
+ * //=> 'kittens!'
+ *
+ * orDefault('1983-03-16', null, value => new Date(value)).getFullYear();
+ * //=> 1983
  */
 export function orDefault(value, defaultValue, caster=null, additionalEmptyValues=null){
 	if( hasValue(additionalEmptyValues) ){
@@ -396,14 +462,14 @@ export function orDefault(value, defaultValue, caster=null, additionalEmptyValue
 
 	if( hasValue(caster) ){
 		if(
-			!isFunction(caster)
-			&& ([
+			isString(caster)
+			&& [
 				'str', 'string',
 				'int', 'integer',
 				'bool', 'boolean',
 				'float',
 				'arr', 'array'
-			].includes(`${caster.toLowerCase()}`))
+			].includes(caster.toLowerCase())
 		){
 			caster = `${caster}`.toLowerCase();
 
@@ -439,11 +505,12 @@ export function orDefault(value, defaultValue, caster=null, additionalEmptyValue
  */
 
 /**
- * Detects types for values, expanding the flawed "typeof" functionality, roughly following
- * https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/typeof,
- * but expanding the detected types dramatically.
+ * Detects the type of a value, like the
+ * [typeof operator](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/typeof) does,
+ * but telling apart many more types, such as arrays, dates and frontend types like "htmlelement" or "nodelist".
  *
- * For example, with useful frontend types like "htmlelement" or "nodelist"
+ * Async functions and generator functions are "function". Instances of other classes, boxed primitives
+ * (`new Number(1)`) and promises are "object".
  *
  * Detected types:
  * - "undefined"|"null"
@@ -476,24 +543,42 @@ export function orDefault(value, defaultValue, caster=null, additionalEmptyValue
  *
  * @memberof Basic:getType
  * @alias getType
+ * @see isA
  * @example
- * if( getType(cb) === 'function' ){
- *     ...
- * }
+ * getType([1, 2, 3]);
+ * //=> 'array'
+ *
+ * getType(async () => {});
+ * //=> 'function'
+ *
+ * getType(document.body);
+ * //=> 'htmlelement'
+ *
+ * getType(new Number(1));
+ * //=> 'object'
  */
-export function getType(value) {
+export function getType(value){
 	if( !hasValue(value) ) return `${value}`.toLowerCase();
 
-	const deepType = Object.prototype.toString.call(value).slice(8,-1).toLowerCase();
+	const
+		deepType = Object.prototype.toString.call(value).slice(8, -1).toLowerCase(),
+		// the internal class names that are already the type we report
+		deepTypes = [
+			'array', 'bigint', 'date', 'error', 'function', 'generator', 'regexp', 'symbol',
+			'set', 'weakset', 'map', 'weakmap',
+			'htmldocument', 'htmlcollection', 'nodelist', 'window', 'url', 'urlsearchparams',
+		]
+	;
 
-	if( deepType === 'generatorfunction' ) return 'function';
+	// async functions, generator functions and async generator functions are all callable functions
+	if( /^(async)?(generator)?function$/.test(deepType) ) return 'function';
 	if( deepType === 'document' ) return 'htmldocument';
 	if( deepType === 'element' ) return 'htmlelement';
 	if( /^html.*element$/.test(deepType) ) return 'htmlelement';
 	if( /^svg.*element$/.test(deepType) ) return 'svgelement';
 	if( /^.*iterator$/.test(deepType) ) return 'iterator';
 
-	return deepType.match(/^(array|bigint|date|error|function|generator|regexp|symbol|set|weakset|map|weakmap|htmldocument|htmlcollection|nodelist|window|url|urlsearchparams)$/)
+	return deepTypes.includes(deepType)
 		? deepType
 		: ((typeof value === 'object') || (typeof value === 'function')) ? 'object' : typeof value
 	;
@@ -506,8 +591,8 @@ export function getType(value) {
  */
 
 /**
- * Checks if a value is of a certain type.
- * Acts like an expanded version of the "typeof" operator, but with a lot more types.
+ * Checks if a value is of a certain type, as getType detects it.
+ * Type names are case-insensitive. An unknown type name logs a warning and returns false.
  *
  * Supported types:
  * - "undefined"|"null"
@@ -537,13 +622,17 @@ export function getType(value) {
  *     |"htmlelement"|"svgelement"
  *     |"htmlcollection"|"nodelist"
  *   } type - the name of the type to check for, see above for supported types
- * @returns {boolean} true if target is of given type
+ * @returns {boolean} true if value is of given type
  *
  * @memberof Basic:isA
  * @alias isA
  * @see getType
  * @example
- * let stringBool = (isA(test, 'boolean') && test) ? 'true' : 'false';
+ * isA(new Date(), 'date');
+ * //=> true
+ *
+ * isA([], 'object');
+ * //=> false
  */
 export function isA(value, type){
 	if(
@@ -584,9 +673,11 @@ export function isA(value, type){
  * @memberof Basic:isBoolean
  * @alias isBoolean
  * @example
- * if( isBoolean(val) ){
- *   console.log('val must be either true or false');
- * }
+ * isBoolean(false);
+ * //=> true
+ *
+ * isBoolean('true');
+ * //=> false
  */
 export function isBoolean(value){
 	return isA(value, 'boolean');
@@ -599,9 +690,9 @@ export function isBoolean(value){
  */
 
 /**
- * Returns if a value is a number.
+ * Returns if a value is a number. NaN and Infinity are numbers too, numeric strings are not.
  *
- * Hint: to check numbers in more detail, use isInt, isFloat and isNaN
+ * To check numbers in more detail, use isInt, isFloat and isNaN.
  *
  * @param {*} value - the value to check
  * @returns {boolean} true if value is a number
@@ -612,9 +703,14 @@ export function isBoolean(value){
  * @see isFloat
  * @see isNaN
  * @example
- * if( isNumber(val) ){
- *   result = val * 5;
- * }
+ * isNumber(42.42);
+ * //=> true
+ *
+ * isNumber(NaN);
+ * //=> true
+ *
+ * isNumber('42');
+ * //=> false
  */
 export function isNumber(value){
 	return isA(value, 'number');
@@ -635,9 +731,11 @@ export function isNumber(value){
  * @memberof Basic:isBigInt
  * @alias isBigInt
  * @example
- * if( isBigInt(val) ){
- *   console.log('this is a really huge number!');
- * }
+ * isBigInt(42n);
+ * //=> true
+ *
+ * isBigInt(42);
+ * //=> false
  */
 export function isBigInt(value){
 	return isA(value, 'bigint');
@@ -650,22 +748,28 @@ export function isBigInt(value){
  */
 
 /**
- * Returns if a value is truly a real integer value and not just an int-parsable value, for example.
- * Since JS only knows the data type "number," all numbers are usable as floats by default, but not the
- * other way round.
+ * Returns if a value is an integer number: a number without a fraction, not a numeric string.
+ * Since JS only knows the data type "number", all integers are usable as floats, but not the other way round.
  *
- * @param {*} value - the value the check
- * @returns {boolean} true if value is a true integer value
+ * @param {*} value - the value to check
+ * @returns {boolean} true if value is an integer number
  *
  * @memberof Basic:isInt
  * @alias isInt
+ * @see isFloat
+ * @see isNumber
  * @example
- * if( !isInt(val) ){
- *   val = parseInt(val, 10);
- * }
+ * isInt(42);
+ * //=> true
+ *
+ * isInt(42.42);
+ * //=> false
+ *
+ * isInt('42');
+ * //=> false
  */
 export function isInt(value){
-	return parseInt(value, 10) === value;
+	return Number.isInteger(value);
 }
 
 
@@ -675,20 +779,26 @@ export function isInt(value){
  */
 
 /**
- * Returns if a value is a numeric value, usable as a float number in any calculation.
- * Any number that fulfills isInt(), is also considered a valid float, which lies in JS's
- * nature of not differentiating ints and floats by putting them both into a "number"-type.
- * So ints are always floats, but not necessarily the other way round.
+ * Returns if a value is a number usable as a float in calculations, not a numeric string.
+ * JS puts integers and floats into the same "number" type, so every integer is a float too, but not the other way
+ * round. NaN is not a float, Infinity is.
  *
  * @param {*} value - the value to check
  * @returns {boolean} true if value is usable in a float context
  *
  * @memberof Basic:isFloat
  * @alias isFloat
+ * @see isInt
+ * @see isNumber
  * @example
- * if( !isFloat(val) ){
- *   alert('val cannot be calculated with!');
- * }
+ * isFloat(42.42);
+ * //=> true
+ *
+ * isFloat(42);
+ * //=> true
+ *
+ * isFloat('42.42');
+ * //=> false
  */
 export function isFloat(value){
 	return parseFloat(value) === value;
@@ -703,27 +813,28 @@ export function isFloat(value){
 /**
  * Returns if a value is NaN.
  *
- * This method uses two different approaches:
- * By default, it really checks if the value is the _value_ NaN or not, this being a valid JS value.
- * In JS this gets checked by comparing a value with itself on identity, since NaN is the only value not being
- * identical to itself.
+ * By default, this checks if the value is the value NaN itself, which is the only JS value not identical to
+ * itself. Set checkForIdentity to false to use the global isNaN() instead, which tells if a value cannot be
+ * coerced to a number: '5' can, so it is not NaN that way, although it is no number either.
  *
- * If you set checkForIdentity to false, this method will use the standard JS isNaN(), which
- * inspects the value, tries to cast or parse a number from it, and returns the result, if that was possible.
- *
- * So the default approach here tells you if something is the value "NaN", while the second approach tells you
- * if a value can be considered not being a number (like !isNumber()).
+ * Importing this function shadows the global isNaN in the importing module.
  *
  * @param {*} value - the value to check
- * @param {boolean} [checkForIdentity=true] - set to false if you want to use default JS functionality
+ * @param {boolean} [checkForIdentity=true] - set to false to use the global isNaN() and its coercion
  * @returns {boolean} true if value is NaN
  *
  * @memberof Basic:isNaN
  * @alias isNaN
+ * @see isNumber
  * @example
- * if( !isNaN(suspiciousCalculatedValue) ){
- *   return suspiciousCalculatedValue * 3;
- * }
+ * isNaN(0 / 0);
+ * //=> true
+ *
+ * isNaN('foo');
+ * //=> false
+ *
+ * isNaN('foo', false);
+ * //=> true
  */
 export function isNaN(value, checkForIdentity=true){
 	checkForIdentity = orDefault(checkForIdentity, true, 'bool');
@@ -750,9 +861,11 @@ export function isNaN(value, checkForIdentity=true){
  * @memberof Basic:isString
  * @alias isString
  * @example
- * if( isString(val) ){
- *   return prefix+val;
- * }
+ * isString('foo');
+ * //=> true
+ *
+ * isString(new String('foo'));
+ * //=> false
  */
 export function isString(value){
 	return isA(value, 'string');
@@ -774,9 +887,11 @@ export function isString(value){
  * @alias isSymbol
  * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol
  * @example
- * if( isSymbol(val) ){
- *   return val.description;
- * }
+ * isSymbol(Symbol('foo'));
+ * //=> true
+ *
+ * isSymbol('foo');
+ * //=> false
  */
 export function isSymbol(value){
 	return isA(value, 'symbol');
@@ -789,7 +904,7 @@ export function isSymbol(value){
  */
 
 /**
- * Returns if a value is a function.
+ * Returns if a value is a function, including async functions, generator functions and classes.
  *
  * @param {*} value - the value to check
  * @returns {boolean} true if value is a function
@@ -797,9 +912,11 @@ export function isSymbol(value){
  * @memberof Basic:isFunction
  * @alias isFunction
  * @example
- * if( isFunction(val) ){
- *   val();
- * }
+ * isFunction(async () => {});
+ * //=> true
+ *
+ * isFunction({call : () => {}});
+ * //=> false
  */
 export function isFunction(value){
 	return isA(value, 'function');
@@ -812,20 +929,31 @@ export function isFunction(value){
  */
 
 /**
- * Returns if a value is an object.
+ * Returns if a value is an object without a more specific type.
  *
- * Hint: if you explicitly want to check for a plain object, use isPlainObject().
+ * Arrays, dates, maps and every other type getType knows do not count: `isObject([])` is false. What counts are
+ * objects getType reports as "object", such as plain objects, instances of classes and promises. To check for
+ * plain objects only, use isPlainObject().
  *
  * @param {*} value - the value to check
- * @returns {boolean} true if value is an object
+ * @returns {boolean} true if value is an object without a more specific type
  *
  * @memberof Basic:isObject
  * @alias isObject
  * @see isPlainObject
+ * @see getType
  * @example
- * if( isObject(val) ){
- *   val.newProperty = 'foobar';
- * }
+ * isObject({a : 1});
+ * //=> true
+ *
+ * isObject(new (class Foo {})());
+ * //=> true
+ *
+ * isObject([]);
+ * //=> false
+ *
+ * isObject(null);
+ * //=> false
  */
 export function isObject(value){
 	return isA(value, 'object');
@@ -838,26 +966,30 @@ export function isObject(value){
  */
 
 /**
- * Returns if a value is an object literal, a so-called "plain object".
- * A plain object is something like "{hello : 'world'}".
+ * Returns if a value is a "plain object", like the object literal `{hello : 'world'}`.
+ * This is especially helpful when dealing with config objects.
  *
- * This might especially be helpful when dealing with config objects.
- *
- * Be aware that this function cannot differentiate between constructor-based simple objects and
- * plain objects declared inline. So, if someone took on the work to instantiate a base object and assign
- * properties either in a function or a constructor, we accept that as a plain object.
+ * Only objects whose constructor is Object qualify, however they were built: instances of classes do not, and
+ * neither do objects without prototype, created by Object.create(null).
  *
  * @param {*} value - the value to check
- * @returns {boolean} true if value seems to be a plain object
+ * @returns {boolean} true if value is a plain object
  *
  * @memberof Basic:isPlainObject
  * @alias isPlainObject
+ * @see isObject
  * @example
- * const isParameterConfigObject = isPlainObject(param);
+ * isPlainObject({hello : 'world'});
+ * //=> true
+ *
+ * isPlainObject(new (class Foo {})());
+ * //=> false
+ *
+ * isPlainObject(Object.create(null));
+ * //=> false
  */
 export function isPlainObject(value){
 	return isObject(value)
-		&& hasValue(value)
 		&& (value.constructor === Object)
 		&& Object.prototype.toString.call(value) === '[object Object]'
 	;
@@ -878,9 +1010,11 @@ export function isPlainObject(value){
  * @memberof Basic:isArray
  * @alias isArray
  * @example
- * if( isArray(val) ){
- *   val.push('foobar');
- * }
+ * isArray([1, 2, 3]);
+ * //=> true
+ *
+ * isArray(new Set([1, 2, 3]));
+ * //=> false
  */
 export function isArray(value){
 	return isA(value, 'array');
@@ -901,9 +1035,11 @@ export function isArray(value){
  * @memberof Basic:isDate
  * @alias isDate
  * @example
- * if( isDate(val) ){
- *   return val.toISOString();
- * }
+ * isDate(new Date());
+ * //=> true
+ *
+ * isDate('2026-12-15');
+ * //=> false
  */
 export function isDate(value){
 	return isA(value, 'date');
@@ -924,9 +1060,11 @@ export function isDate(value){
  * @memberof Basic:isError
  * @alias isError
  * @example
- * if( isError(val) ){
- *   return val.message;
- * }
+ * isError(new TypeError('foo'));
+ * //=> true
+ *
+ * isError('foo');
+ * //=> false
  */
 export function isError(value){
 	return isA(value, 'error');
@@ -948,9 +1086,11 @@ export function isError(value){
  * @alias isGenerator
  * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Generator
  * @example
- * if( isGenerator(val) ){
- *   return val.return(val.next().value);
- * }
+ * isGenerator((function*(){ yield 1; })());
+ * //=> true
+ *
+ * isGenerator(function*(){ yield 1; });
+ * //=> false
  */
 export function isGenerator(value){
 	return isA(value, 'generator');
@@ -972,9 +1112,11 @@ export function isGenerator(value){
  * @alias isIterator
  * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Iterator
  * @example
- * if( isIterator(val) ){
- *   return val.next().value;
- * }
+ * isIterator(new Set([1, 2]).values());
+ * //=> true
+ *
+ * isIterator(new Set([1, 2]));
+ * //=> false
  */
 export function isIterator(value){
 	return isA(value, 'iterator');
@@ -995,9 +1137,11 @@ export function isIterator(value){
  * @memberof Basic:isRegExp
  * @alias isRegExp
  * @example
- * if( isRegExp(val) ){
- *   return val.test('foobar');
- * }
+ * isRegExp(/foo/g);
+ * //=> true
+ *
+ * isRegExp('/foo/g');
+ * //=> false
  */
 export function isRegExp(value){
 	return isA(value, 'regexp');
@@ -1019,9 +1163,11 @@ export function isRegExp(value){
  * @alias isSet
  * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Set
  * @example
- * if( isSet(val) ){
- *   return val.has('foobar');
- * }
+ * isSet(new Set());
+ * //=> true
+ *
+ * isSet(new WeakSet());
+ * //=> false
  */
 export function isSet(value){
 	return isA(value, 'set');
@@ -1043,9 +1189,11 @@ export function isSet(value){
  * @alias isWeakSet
  * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/WeakSet
  * @example
- * if( isWeakSet(val) ){
- *   return val.has(someSymbol);
- * }
+ * isWeakSet(new WeakSet());
+ * //=> true
+ *
+ * isWeakSet(new Set());
+ * //=> false
  */
 export function isWeakSet(value){
 	return isA(value, 'weakset');
@@ -1067,9 +1215,11 @@ export function isWeakSet(value){
  * @alias isMap
  * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Map
  * @example
- * if( isMap(val) ){
- *   return val.get('foobar');
- * }
+ * isMap(new Map());
+ * //=> true
+ *
+ * isMap({});
+ * //=> false
  */
 export function isMap(value){
 	return isA(value, 'map');
@@ -1091,9 +1241,11 @@ export function isMap(value){
  * @alias isWeakMap
  * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/WeakMap
  * @example
- * if( isWeakMap(val) ){
- *   return val.get('foobar');
- * }
+ * isWeakMap(new WeakMap());
+ * //=> true
+ *
+ * isWeakMap(new Map());
+ * //=> false
  */
 export function isWeakMap(value){
 	return isA(value, 'weakmap');
@@ -1114,9 +1266,11 @@ export function isWeakMap(value){
  * @memberof Basic:isDocument
  * @alias isDocument
  * @example
- * if( isDocument(val) ){
- *   return val.body;
- * }
+ * isDocument(document);
+ * //=> true
+ *
+ * isDocument(document.body);
+ * //=> false
  */
 export function isDocument(value){
 	return isA(value, 'htmldocument');
@@ -1142,9 +1296,11 @@ export function isDocument(value){
  * @alias isElement
  * @see isSvg
  * @example
- * if( isElement(target) ){
- *   target.classList.add('foo');
- * }
+ * isElement(document.body);
+ * //=> true
+ *
+ * isElement(document.createTextNode('foo'));
+ * //=> false
  */
 export function isElement(value){
 	return isA(value, 'htmlelement');
@@ -1170,9 +1326,11 @@ export function isElement(value){
  * @alias isSvg
  * @see isElement
  * @example
- * if( isSvg(target) ){
- *   target.querySelectorAll('path').remove();
- * }
+ * isSvg(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+ * //=> true
+ *
+ * isSvg(document.createElement('svg'));
+ * //=> false
  */
 export function isSvg(value){
 	return isA(value, 'svgelement');
@@ -1191,19 +1349,21 @@ export function isSvg(value){
  * closely related, but different; representing two different levels of abstraction.
  * While elements are real elements with tags and attributes, nodes can also be text and comment nodes.
  * Both also use a different API. Which type you get strongly depends on the approach you are using
- * (querSelector vs. children vs. childNodes).
+ * (querySelector vs. children vs. childNodes).
  *
  * @param {*} value - the value to check
- * @returns {Boolean} true if value is a collection of HTML elements
+ * @returns {boolean} true if value is a collection of HTML elements
  *
  * @memberof Basic:isCollection
  * @alias isCollection
  * @see https://developer.mozilla.org/en-US/docs/Web/API/HTMLCollection
  * @see isNodeList
  * @example
- * if( isCollection(val) ){
- *   return val.item(0);
- * }
+ * isCollection(document.body.children);
+ * //=> true
+ *
+ * isCollection(document.body.childNodes);
+ * //=> false
  */
 export function isCollection(value){
 	return isA(value, 'htmlcollection');
@@ -1222,7 +1382,7 @@ export function isCollection(value){
  * closely related, but different; representing two different levels of abstraction.
  * While elements are real elements with tags and attributes, nodes can also be text and comment nodes.
  * Both also use a different API. Which type you get strongly depends on the approach you are using
- * (querSelector vs. children vs. childNodes).
+ * (querySelector vs. children vs. childNodes).
  *
  * @param {*} value - the value to check
  * @returns {boolean} true if value is a node list
@@ -1231,9 +1391,11 @@ export function isCollection(value){
  * @alias isNodeList
  * @see https://developer.mozilla.org/en-US/docs/Web/API/NodeList
  * @example
- * if( isNodeList(val) ){
- *   return val.item(0);
- * }
+ * isNodeList(document.querySelectorAll('body'));
+ * //=> true
+ *
+ * isNodeList(document.body.children);
+ * //=> false
  */
 export function isNodeList(value){
 	return isA(value, 'nodelist');
@@ -1254,9 +1416,11 @@ export function isNodeList(value){
  * @memberof Basic:isWindow
  * @alias isWindow
  * @example
- * if( isWindow(val) ){
- *   return val.location.origin;
- * }
+ * isWindow(window);
+ * //=> true
+ *
+ * isWindow(document);
+ * //=> false
  */
 export function isWindow(value){
 	return isA(value, 'window');
@@ -1277,12 +1441,14 @@ export function isWindow(value){
  * @memberof Basic:isUrl
  * @alias isUrl
  * @example
- * if( isUrl(val) ){
- *   return val.path;
- * }
+ * isUrl(new URL('https://example.com/foo'));
+ * //=> true
+ *
+ * isUrl('https://example.com/foo');
+ * //=> false
  */
 export function isUrl(value){
-    return isA(value, 'url');
+	return isA(value, 'url');
 }
 
 
@@ -1300,12 +1466,14 @@ export function isUrl(value){
  * @memberof Basic:isUrlSearchParams
  * @alias isUrlSearchParams
  * @example
- * if( isUrlSearchParams(val) ){
- *   val.set('query', 'foobar');
- * }
+ * isUrlSearchParams(new URLSearchParams('?a=1'));
+ * //=> true
+ *
+ * isUrlSearchParams('?a=1');
+ * //=> false
  */
 export function isUrlSearchParams(value){
-    return isA(value, 'urlsearchparams');
+	return isA(value, 'urlsearchparams');
 }
 
 
@@ -1328,9 +1496,14 @@ export function isUrlSearchParams(value){
  * @memberof Basic:isEventTarget
  * @alias isEventTarget
  * @example
- * if( isEventTarget(target) ){
- *   target.dispatchEvent(new CustomEvent('foobar'));
- * }
+ * isEventTarget(document.body);
+ * //=> true
+ *
+ * isEventTarget(new EventTarget());
+ * //=> true
+ *
+ * isEventTarget({addEventListener : () => {}});
+ * //=> false
  */
 export function isEventTarget(value){
 	return hasValue(value)
@@ -1350,15 +1523,19 @@ export function isEventTarget(value){
  * Returns if a value is a valid selector, usable in methods such as querySelector
  * and querySelectorAll.
  *
+ * The check asks the browser to parse the selector, so it needs a document and throws without one.
+ *
  * @param {*} value - the value to check
  * @returns {boolean} true if value is a valid selector
  *
  * @memberof Basic:isSelector
  * @alias isSelector
  * @example
- * if( isSelector(selector) ){
- *   document.querySelector(selector)?.style.setProperty('color', 'red');
- * }
+ * isSelector('main > .content:not(.hidden)');
+ * //=> true
+ *
+ * isSelector('main >');
+ * //=> false
  */
 export function isSelector(value){
 	// almost all values like "null", "undefined" and "NaN" are accepted querySelectors, numbers are not
@@ -1395,16 +1572,22 @@ export function isSelector(value){
  * @param {?string} [postfix=''] - a postfix for the id
  * @param {boolean} [maskFixes=true] - usually, prefixes are not treated as regexes and are automatically masked,
  *   if you'd like to define complex pre- and postfixes using regexes, set this to false
- * @returns {string|null} if value is potential id according to format, the id is returned as a string,
+ * @returns {?string} if value is potential id according to format, the id is returned as a string,
  *   otherwise the return value is null
+ * @throws {SyntaxError} if idRex, or a pre- or postfix with maskFixes=false, is no valid regex
  *
  * @memberof Basic:getPotentialId
  * @alias getPotentialId
  * @see isPotentialId
  * @example
- * createJsonRequest(`/backend/${getPotentialId(id, 'test_(', '[0-9]+', ')') ?? '0'}`)
- *   .then(() => { alert('done'); })
- * ;
+ * getPotentialId('item-42', 'item-');
+ * //=> '42'
+ *
+ * getPotentialId('test_(007)', 'test_(', '[0-9]+', ')');
+ * //=> '007'
+ *
+ * getPotentialId('item-foo', 'item-');
+ * //=> null
  */
 export function getPotentialId(value, prefix='', idRex='[1-9][0-9]*', postfix='', maskFixes=true){
 	value = `${value}`;
@@ -1413,17 +1596,18 @@ export function getPotentialId(value, prefix='', idRex='[1-9][0-9]*', postfix=''
 	postfix = orDefault(postfix, '', 'str');
 	maskFixes = orDefault(maskFixes, true, 'bool');
 
-	const mask = str => `${str}`.replace(/([-[\]/{}()*+?.\\^$|])/g, "\\$&");
+	const mask = str => `${str}`.replace(/([-[\]/{}()*+?.\\^$|])/g, '\\$&');
 
+	// a named group, since unmasked pre- and postfixes may bring groups of their own
 	let rex;
 	if( maskFixes ){
-		rex = new RegExp(`^${mask(prefix)}(${idRex})${mask(postfix)}$`);
+		rex = new RegExp(`^${mask(prefix)}(?<id>${idRex})${mask(postfix)}$`);
 	} else {
-		rex = new RegExp(`^${prefix}(${idRex})${postfix}$`);
+		rex = new RegExp(`^${prefix}(?<id>${idRex})${postfix}$`);
 	}
 
 	const matches = rex.exec(value);
-	return hasValue(matches) ? matches[1] : null;
+	return hasValue(matches) ? matches.groups.id : null;
 }
 
 
@@ -1446,14 +1630,17 @@ export function getPotentialId(value, prefix='', idRex='[1-9][0-9]*', postfix=''
  * @param {boolean} [maskFixes=true] - usually, prefixes are not treated as regexes and are automatically masked,
  *   if you'd like to define complex pre- and postfixes using regexes, set this to false
  * @returns {boolean} true if value is potential id according to format
+ * @throws {SyntaxError} if idRex, or a pre- or postfix with maskFixes=false, is no valid regex
  *
  * @memberof Basic:isPotentialId
  * @alias isPotentialId
  * @see getPotentialId
  * @example
- * if( isPotentialId(id, 'test_(', '[0-9]+', ')') ){
- *   createJsonRequest(`/backend/${id}`).then(() => { alert('done'); });
- * }
+ * isPotentialId('item-42', 'item-');
+ * //=> true
+ *
+ * isPotentialId('item-0', 'item-');
+ * //=> false
  */
 export function isPotentialId(value, prefix='', idRex='[1-9][0-9]*', postfix='', maskFixes=true){
 	return getPotentialId(value, prefix, idRex, postfix, maskFixes) !== null;
@@ -1466,9 +1653,10 @@ export function isPotentialId(value, prefix='', idRex='[1-9][0-9]*', postfix='',
  */
 
 /**
- * Returns the "smaller" of two values.
+ * Applies a lower bound to a value: returns the value, or the lower bound if the value is "smaller".
+ * So this returns the "bigger" of the two values, unlike Math.min, which it is not meant to replace.
  *
- * Accepts all values comparable with >.
+ * Accepts all values comparable with <.
  *
  * @param {*} value - the value to check
  * @param {*} minValue - the lower bound
@@ -1476,8 +1664,14 @@ export function isPotentialId(value, prefix='', idRex='[1-9][0-9]*', postfix='',
  *
  * @memberof Basic:min
  * @alias min
+ * @see max
+ * @see minMax
  * @example
- * let croppedVal = min(value, 0);
+ * min(-5, 0);
+ * //=> 0
+ *
+ * min(5, 0);
+ * //=> 5
  */
 export function min(value, minValue){
 	return (value < minValue) ? minValue : value;
@@ -1490,9 +1684,10 @@ export function min(value, minValue){
  */
 
 /**
- * Returns the "bigger" of two values.
+ * Applies an upper bound to a value: returns the value, or the upper bound if the value is "bigger".
+ * So this returns the "smaller" of the two values, unlike Math.max, which it is not meant to replace.
  *
- * Accepts all values comparable with <.
+ * Accepts all values comparable with >.
  *
  * @param {*} value - the value to check
  * @param {*} maxValue - the upper bound
@@ -1500,8 +1695,14 @@ export function min(value, minValue){
  *
  * @memberof Basic:max
  * @alias max
+ * @see min
+ * @see minMax
  * @example
- * let croppedVal = max(value, 100);
+ * max(500, 100);
+ * //=> 100
+ *
+ * max(50, 100);
+ * //=> 50
  */
 export function max(value, maxValue){
 	return (value > maxValue) ? maxValue : value;
@@ -1514,9 +1715,8 @@ export function max(value, maxValue){
  */
 
 /**
- * Returns a value if it is "between" a lower and an upper bound.
- * Returns the lower bound if the value is "smaller".
- * Return the upper bound if the value is "bigger".
+ * Keeps a value between a lower and an upper bound: returns the value if it lies between them, the lower bound if
+ * it is "smaller" and the upper bound if it is "bigger". Both bounds may be equal.
  *
  * Accepts all values comparable with > and <.
  *
@@ -1524,12 +1724,24 @@ export function max(value, maxValue){
  * @param {*} value - the value to check
  * @param {*} maxValue - the upper bound
  * @returns {*} value, minValue or maxValue
- * @throws {Error} if minValue is not smaller than maxValue
+ * @throws {Error} if minValue is larger than maxValue
  *
  * @memberof Basic:minMax
  * @alias minMax
+ * @see min
+ * @see max
  * @example
- * let croppedVal = minMax(-100, value, 100);
+ * minMax(-100, 500, 100);
+ * //=> 100
+ *
+ * minMax(-100, -500, 100);
+ * //=> -100
+ *
+ * minMax(-100, 50, 100);
+ * //=> 50
+ *
+ * minMax(100, 50, -100);
+ * //=> throws Error('Basic:minMax | minValue can not be larger than maxValue')
  */
 export function minMax(minValue, value, maxValue){
 	const __methodName__ = 'minMax';
@@ -1548,28 +1760,46 @@ export function minMax(minValue, value, maxValue){
 /**
  * Rounds a number to defined precision.
  *
- * Precision 0 rounds to full number.
+ * Precision 0 rounds to full number, negative precisions count as 0. This is commercial rounding: halves round
+ * away from zero, so 2.5 becomes 3 and -2.5 becomes -3 (unlike Math.round, which makes -2.5 into -2).
+ * The rounding happens on the decimal notation, so values such as 1.005, which floating point stores as slightly
+ * less, round as written.
  *
- * @param {number} value - the number to round
+ * @param {number|string} value - the number to round, strings are parsed as floats
  * @param {number} [precision=0] - the number of digits after the floating point to round to
- * @returns {number} rounded number
+ * @returns {number} rounded number, NaN and infinite values are returned as they are
  *
  * @memberof Basic:round
  * @alias round
  * @example
- * let roundedValue = round(666.66);
+ * round(666.66);
  * //=> 667
  *
- * let roundedValue = round(0.5555555, 3);
+ * round(0.5555555, 3);
  * //=> 0.556
+ *
+ * round(1.005, 2);
+ * //=> 1.01
+ *
+ * round(-2.5);
+ * //=> -3
  */
 export function round(value, precision=0){
 	value = parseFloat(value);
 	precision = min(orDefault(precision, 0, 'int'), 0);
 
-	const power = Math.pow(10, precision);
+	if( !Number.isFinite(value) ) return value;
 
-	return Math.round(parseFloat(value) * power) / power;
+	// shifting the exponent in the notation, since multiplying by a power of ten adds floating point errors
+	const shiftDecimals = (number, places) => {
+		const [mantissa, exponent='0'] = `${number}`.split('e');
+		return Number(`${mantissa}e${Number(exponent) + places}`);
+	};
+
+	// rounding the absolute value, since Math.round rounds halves up, toward positive infinity
+	const rounded = Math.sign(value) * Math.round(shiftDecimals(Math.abs(value), precision));
+
+	return shiftDecimals(rounded, -precision);
 }
 
 
@@ -1579,117 +1809,107 @@ export function round(value, precision=0){
  */
 
 /**
+ * The status of a Deferred: "pending" until it settles, then "fulfilled" or "rejected" for good.
+ *
  * @typedef {"pending"|"fulfilled"|"rejected"} TypeDef_DeferredStatus
  *
  * @memberof Basic
  */
 
 /**
- * @typedef {Object} TypeDef_Deferred
- * @template T
+ * A handler for a fulfilled Deferred, getting the resolution value.
  *
- * @property {function(T=):void} resolve - Resolves the wrapped promise with a given value.
- * @property {function(*=):void} reject - Rejects the wrapped promise with a given error/reason.
- * @property {function(function(T):*,function(*):*):Promise<*>} then - Defines handlers for the wrapped promise and
- *   returns the result. Usually, this defined the success handler, while "catch" defines the error handler,
- *   but the second parameter can also be used for the error handler.
- * @property {function(function(*):*):Promise<*>} catch - Defines an error handler for the wrapped promise
- *   and returns its result.
- * @property {function(function():*):Promise<T>} finally - Defines a "settled" handler for the wrapped promise
- *   and returns its result.
- * @property {TypeDef_DeferredStatus} status="pending" - Holds the current resolution status,
- *   can either be "pending", "fulfilled" or "rejected"
- * @property {function():boolean} isSettled - Returns true, if the Deferred is either "fulfilled" or "rejected".
- * @property {?T} provision=null - May contain (a) provisional value(s) to use for a newly instantiated Deferred,
- *   before it has resolved to the actual value(s).
- * @property {Promise<T>} promise - The wrapped promise.
+ * @template T
+ * @callback TypeDef_DeferredFulfilledHandler
+ * @param {T} value - the value the Deferred resolved with
+ * @returns {*} anything, becomes the value of the promise returned by "then"
  *
  * @memberof Basic
  */
 
 /**
- * Class that wraps a Promise, to allow resolving and rejecting outside the
- * Promise's function scope. This allows for decoupled handling of states and
- * handling promises as references in a distributed context, like a class, where
- * a Deferred might then represent an async state.
+ * A handler for a rejected Deferred, getting the rejection reason.
  *
- * Deferreds also provide accessible status information, normal Promises do not have.
- * Accessing the "status" property returns the current status, being either "pending",
- * "fulfilled" or "rejected". You may also check if the Deferred has been settled via
- * "isSettled()". If you want to provide a preliminary result, available before the
- * promise has settled, you may set this result as a payload using the "provision" property.
+ * @callback TypeDef_DeferredRejectedHandler
+ * @param {*} reason - the error/reason the Deferred rejected with
+ * @returns {*} anything, becomes the value of the promise returned by "then" or "catch"
  *
- * This follows ideas by jQuery and Q Promises:
- * - https://api.jquery.com/jQuery.Deferred/
- * - https://github.com/kriskowal/q/wiki/Coming-from-jQuery#deferreds-promises-resolvers
+ * @memberof Basic
+ */
+
+/**
+ * A handler for a settled Deferred, getting no value, whatever the outcome.
  *
- * Keep in mind that Promises might need a polyfill such as core-js.
+ * @callback TypeDef_DeferredSettledHandler
+ * @returns {*} anything, ignored unless it is a rejecting promise or the handler throws
  *
- * For details, see implementation and class documentation.
+ * @memberof Basic
+ */
+
+/**
+ * Wraps a promise, so it can be resolved or rejected from outside its executor function. This decouples
+ * settling a promise from creating it: a Deferred can be passed around as a reference, for example as a property
+ * of a class, representing an async state.
  *
- * @class
+ * Unlike a plain promise, a Deferred tells its state:
+ * - "status" holds "pending", "fulfilled" or "rejected",
+ * - "isSettled()" returns true once it is fulfilled or rejected,
+ * - "provision" may hold a preliminary value, available before the promise has settled.
+ *
+ * Like a promise, a Deferred settles only once: after the first call of "resolve" or "reject",
+ * further calls change neither the promise nor the status. Resolving with another promise or thenable
+ * keeps the status "pending" until that one settles, and takes over its outcome.
+ *
+ * This follows ideas of [jQuery's Deferred](https://api.jquery.com/jQuery.Deferred/) and
+ * [Q's deferreds](https://github.com/kriskowal/q/wiki/Coming-from-jQuery#deferreds-promises-resolvers).
+ *
+ * The methods are bound to their Deferred, so they also work when passed on alone, as in
+ * `fetch(url).then(answer.resolve, answer.reject)`.
+ *
  * @template T
- * @implements {TypeDef_Deferred<T>}
  *
  * @memberof Basic:Deferred
- * @name Deferred
- * @see TypeDef_Deferred
- * @see Basic.TypeDef_Deferred
+ * @alias Deferred
  * @example
- * const doStuff = new Deferred('provisional value');
+ * const answer = new Deferred(0);
  *
- * doStuff
- *   .then(value => { alert(`yeah, ready with "${value}"!`); })
- *   .catch(error => { console.error(error); })
- *   .finally(() => { console.info('has been settled'); })
- * ;
+ * answer.provision;
+ * //=> 0
  *
- * if( foobar === 42 ){
- *   doStuff.resolve(42);
- * } else {
- *   doStuff.reject(new Error('not 42!'));
- * }
+ * answer.then(value => console.log(`answer is ${value}`));
  *
- * console.info(doStuff.status);
+ * answer.resolve(42);
+ * answer.status;
+ * //=> 'fulfilled'
+ * // logs "answer is 42", once the promise's handlers run
+ *
+ * answer.reject(new Error('too late'));
+ * answer.status;
+ * //=> 'fulfilled'
  */
 export class Deferred {
+
+	// the wrapped promise's own resolve and reject, from its executor
+	/** @type {Function} */
+	#resolvePromise;
+	/** @type {Function} */
+	#rejectPromise;
+	// set by the first resolve or reject, the promise itself ignores all later calls just the same
+	#isLocked = false;
 
 	/**
 	 * @param {?T} [provision=null] - (a) provisional value(s) to use for a newly instantiated Deferred,
 	 *   before it has resolved to the actual value(s)
 	 */
 	constructor(provision=null){
-		const
-			STATUS_PENDING = 'pending',
-			STATUS_FULFILLED = 'fulfilled',
-			STATUS_REJECTED = 'rejected'
-		;
-
 		/**
 		 * The wrapped promise.
 		 *
 		 * @type {Promise<T>}
 		 */
 		this.promise = new Promise((resolve, reject) => {
-			/**
-			 * Resolves the wrapped promise with a given value.
-			 *
-			 * @param {T} [resolution] - that value to resolve the promise with
-			 */
-			this.resolve = resolution => {
-				this.status = STATUS_FULFILLED;
-				resolve(resolution);
-			};
-
-			/**
-			 * Rejects the wrapped promise with a given error / reason.
-			 *
-			 * @param {*} [rejection] - the error/reason to reject the promise with
-			 */
-			this.reject = rejection => {
-				this.status = STATUS_REJECTED;
-				reject(rejection);
-			};
+			this.#resolvePromise = resolve;
+			this.#rejectPromise = reject;
 		});
 
 		/**
@@ -1705,26 +1925,82 @@ export class Deferred {
 		 *
 		 * @type {TypeDef_DeferredStatus}
 		 */
-		this.status = STATUS_PENDING;
+		this.status = DEFERRED_STATUSES.pending;
 
-		/**
-		 * Returns true if the Deferred is either "fulfilled" or "rejected".
-		 *
-		 * @type {function():boolean}
-		 */
-		this.isSettled = () => [STATUS_FULFILLED, STATUS_REJECTED].includes(this.status);
+		// bound, so the methods also work when passed on alone, as in promise.then(deferred.resolve)
+		this.resolve = this.resolve.bind(this);
+		this.reject = this.reject.bind(this);
+		this.isSettled = this.isSettled.bind(this);
+	}
+
+
+
+	/**
+	 * Resolves the wrapped promise with a given value, or with the outcome of a given promise or thenable.
+	 * Does nothing if the Deferred has been resolved or rejected before.
+	 *
+	 * @param {T|PromiseLike<T>} [resolution] - the value to resolve the promise with, or a promise or
+	 *   thenable to take the outcome from
+	 * @returns {void}
+	 */
+	resolve(resolution){
+		if( this.#isLocked ) return;
+		this.#isLocked = true;
+
+		this.#resolvePromise(resolution);
+
+		// a thenable decides the outcome later, so the status follows the wrapped promise; these handlers
+		// count as handling a rejection of it, which then raises no unhandled rejection warning
+		if( isFunction(resolution?.then) ){
+			this.promise.then(
+				() => { this.status = DEFERRED_STATUSES.fulfilled; },
+				() => { this.status = DEFERRED_STATUSES.rejected; }
+			);
+		} else {
+			this.status = DEFERRED_STATUSES.fulfilled;
+		}
+	}
+
+
+
+	/**
+	 * Rejects the wrapped promise with a given error/reason.
+	 * Does nothing if the Deferred has been resolved or rejected before.
+	 *
+	 * @param {*} [rejection] - the error/reason to reject the promise with
+	 * @returns {void}
+	 */
+	reject(rejection){
+		if( this.#isLocked ) return;
+		this.#isLocked = true;
+
+		this.status = DEFERRED_STATUSES.rejected;
+		this.#rejectPromise(rejection);
+	}
+
+
+
+	/**
+	 * Returns if the Deferred has settled, being either "fulfilled" or "rejected".
+	 *
+	 * @returns {boolean} true if the Deferred is no longer "pending"
+	 */
+	isSettled(){
+		return [DEFERRED_STATUSES.fulfilled, DEFERRED_STATUSES.rejected].includes(this.status);
 	}
 
 
 
 	/**
 	 * Defines handlers for the wrapped promise and returns the result.
-	 * Usually, this defined the success handler, while "catch" defines the error handler,
+	 * Usually, this defines the success handler, while "catch" defines the error handler,
 	 * but the second parameter can also be used for the error handler.
 	 *
-	 * @param {function(T):*} onResolved - function to call if promise resolves, gets resolution value
-	 * @param {function(*):*} [onRejected] - function to call if promise rejects, gets reason value
-	 * @returns {Promise<*>} if the function returns something, it will be returned in a promise
+	 * @param {?TypeDef_DeferredFulfilledHandler<T>} [onResolved] - function to call if promise resolves,
+	 *   gets resolution value
+	 * @param {?TypeDef_DeferredRejectedHandler} [onRejected] - function to call if promise rejects,
+	 *   gets reason value
+	 * @returns {Promise<*>} a promise for what the called handler returns
 	 */
 	then(onResolved, onRejected){
 		return this.promise.then(onResolved, onRejected);
@@ -1735,8 +2011,9 @@ export class Deferred {
 	/**
 	 * Defines an error handler for the wrapped promise and returns its result.
 	 *
-	 * @param {function(*):*} onRejected - function to call if promise rejects, gets reason value
-	 * @returns {Promise<*>} if the function returns something, it will be returned in a promise
+	 * @param {?TypeDef_DeferredRejectedHandler} [onRejected] - function to call if promise rejects,
+	 *   gets reason value
+	 * @returns {Promise<*>} a promise for the resolution value, or what the handler returns on rejection
 	 */
 	catch(onRejected){
 		return this.promise.catch(onRejected);
@@ -1745,10 +2022,10 @@ export class Deferred {
 
 
 	/**
-	 * Defines a "settled" handler for the wrapped promise and returns its result.
+	 * Defines a "settled" handler for the wrapped promise, called without a value, whatever the outcome.
 	 *
-	 * @param {function():*} onFinally - function to call if promise settles with any result
-	 * @returns {Promise<T>} if the function returns something, it will be returned in a promise
+	 * @param {?TypeDef_DeferredSettledHandler} [onFinally] - function to call if promise settles with any result
+	 * @returns {Promise<T>} a promise settling like the wrapped one, unless the handler throws or rejects
 	 */
 	finally(onFinally){
 		return this.promise.finally(onFinally);
@@ -1763,47 +2040,48 @@ export class Deferred {
  */
 
 /**
- * @typedef {Object} TypeDef_Observable
- * @template T
+ * A subscription to an Observable, called on each change with the new and the old value.
  *
- * @property {function():T} getValue - Returns the current value.
- * @property {function(T,boolean=):void} setValue - Sets a new value, which will subsequently trigger all subscriptions.
- * @property {function(function(T=,T=):void):function(T=,T=):void} subscribe - Register a given function to be executed
- *   on any value change, the subscription receives the new and the old value on each execution, returns the
- *   subscription value, which can later be used to unsubscribe again.
- * @property {function(function(T=,T=):void):void} unsubscribe - Removes a given subscription again, use subscription
- *   value returned by "subscribe" here.
- * @property {function():string} toString - Returns a string representation of the current value.
+ * @template T
+ * @callback TypeDef_ObservableSubscription
+ * @param {T} [newValue] - the value just set
+ * @param {T} [oldValue] - the value before
+ * @returns {void}
  *
  * @memberof Basic
  */
 
 /**
- * A class offering the bare minimum feature set to observe a value and subscribe to future value changes.
+ * Holds a value and lets functions subscribe to its future changes, with the bare minimum feature set for that.
  *
- * No automatic magic going on here; this simply follows a basic subscription pattern, where each subscription is
- * a function, being called with the newly set value (and the old one as well).
- * This closely resembles the kind of observables MVVM's like knockout and Vue are using.
+ * There is no automatic tracking: each subscription is a function, called with the newly set value and the old one.
+ * This resembles the observables of MVVM frameworks such as Knockout and Vue.
  *
- * For details, see implementation.
+ * Values count as changed if they are not the same according to Object.is: setting NaN again is no change,
+ * replacing an object with an equal copy is one, and changing an object's contents without setting it is none.
+ * Subscriptions run synchronously in the order of subscription; one that throws stops the ones after it,
+ * and the error surfaces in the call of "setValue", with the new value already set.
  *
- * @class
  * @template T
- * @implements {TypeDef_Observable<T>}
  *
  * @memberof Basic:Observable
- * @name Observable
- * @see TypeDef_Observable
- * @see Basic.TypeDef_Observable
+ * @alias Observable
  * @example
  * const status = new Observable('ok');
+ * const subscription = status.subscribe((newValue, oldValue) => console.log(`${oldValue} -> ${newValue}`));
  *
- * const subscription = status.subscribe(s => {
- *     console.log(`status changed to: ${s}`);
- * });
+ * status.setValue('failed');
+ * // logs "ok -> failed"
  *
- * status.setValue('oh noez');
+ * status.setValue('failed');
+ * // logs nothing, the value did not change
+ *
  * status.unsubscribe(subscription);
+ * status.setValue('ok');
+ * // logs nothing, no subscriptions left
+ *
+ * status.getValue();
+ * //=> 'ok'
  */
 export class Observable {
 
@@ -1833,17 +2111,17 @@ export class Observable {
 
 
 	/**
-	 * Sets a new value, which will subsequently trigger all subscriptions.
+	 * Sets a new value and runs all subscriptions if it changed, or always if forced.
 	 *
-	 * {function(T):void} setValue -
 	 * @param {T} newValue - the new value to set
 	 * @param {boolean} [force=false] - usually, setting the same value again will not trigger
 	 *   a change, set this to true to force an update
+	 * @throws {*} whatever a subscription throws, after the value has been set
 	 */
 	setValue(newValue, force=false){
 		const
 			oldValue = this.#value,
-			isNewValue = oldValue !== newValue
+			isNewValue = !Object.is(oldValue, newValue)
 		;
 		this.#value = newValue;
 		if( isNewValue || force ){
@@ -1854,11 +2132,14 @@ export class Observable {
 
 
 	/**
-	 * Register a given function to be executed on any value change, the subscription receives the new and the old
+	 * Registers a given function to be executed on any value change, the subscription receives the new and the old
 	 * value on each execution, returns the subscription value, which can later be used to unsubscribe again.
+	 * Subscribing the same function again changes nothing.
 	 *
-	 * @param {function(T=,T=):void} subscription - the function to execute on value change
-	 * @returns {function(T=,T=):void} the subscription value, which can later be used to unsubscribe again
+	 * @param {TypeDef_ObservableSubscription<T>} subscription - the function to execute on value change
+	 * @returns {TypeDef_ObservableSubscription<T>} the subscription value, which can later be used to
+	 *   unsubscribe again
+	 * @throws {Error} if subscription is not a function
 	 */
 	subscribe(subscription){
 		const __methodName__ = 'subscribe';
@@ -1877,7 +2158,7 @@ export class Observable {
 	/**
 	 * Removes a given subscription again, use subscription value returned by "subscribe" here.
 	 *
-	 * @param {function(T=,T=):void} subscription - the subscription to remove
+	 * @param {TypeDef_ObservableSubscription<T>} subscription - the subscription to remove
 	 */
 	unsubscribe(subscription){
 		this.#subscriptions = this.#subscriptions.filter(s => s !== subscription);

@@ -126,7 +126,7 @@ restart: $(DEPENDENCIES) ## restarts the dev container, e.g. after a dependency 
 	$(COMPOSE) restart
 
 .PHONY: build
-build: $(DEPENDENCIES) ## minifies source/ into dist/ and updates the examples' copies
+build: $(DEPENDENCIES) ## minifies source/ into dist/, generates its declarations into types/, updates the examples
 	$(RUN_AS_HOST_USER) $(SERVICE) npm run --silent build
 
 .PHONY: build-docs
@@ -150,9 +150,10 @@ run-tests: $(DEPENDENCIES) ## runs the tests against source/, then against dist/
 lint: $(DEPENDENCIES) ## checks source/ and the build scripts with ESLint
 	$(RUN_AS_HOST_USER) $(SERVICE) npm run --silent lint
 
-# the tests import the sources, so their jsdoc types are checked the way a TypeScript consumer's IDE reads them
+# the tests import the library like a consumer, so TypeScript reads the declarations in types/, generated from the
+# jsdoc of source/; building first keeps them current
 .PHONY: check-types
-check-types: $(DEPENDENCIES) ## type-checks the tests, and through them the jsdoc of source/, with TypeScript
+check-types: build ## type-checks the tests against the declarations generated from the jsdoc, with TypeScript
 	$(RUN_AS_HOST_USER) $(SERVICE) npm run --silent check-types
 
 

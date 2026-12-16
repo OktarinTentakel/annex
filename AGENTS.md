@@ -30,8 +30,13 @@ module stands on its own and imports its siblings by relative path with extensio
   `browserslist` in `package.json`); no transpilation of our own.
 - **`dist/`:** minified copies of the modules with source maps, for use without a bundler. Generated and committed,
   since installs from the git URL need it; edit `source/`, never `dist/`.
-- **`test/`:** the AVA suite. Tests are TypeScript, so the sources are imported into a real TypeScript context:
-  this is how type information from the jsdoc is checked and experienced in the IDE. One file per module,
+- **`types/`:** TypeScript declarations of the modules, generated from the jsdoc and committed like `dist/`.
+  `package.json` points imports of `source/` and `dist/` here through `types` conditions, so IDEs and TypeScript
+  read these, not the jsdoc of the JavaScript. The build fails if a declaration does not compile, except for the
+  modules listed in `tasks/types.js` as still awaiting their rework.
+- **`test/`:** the AVA suite. Tests are TypeScript, so the library is imported into a real TypeScript context, typed
+  through `types/` as a consumer's is: this is how the declarations are checked and experienced in the IDE. One file
+  per module,
   `test/<module>.test.ts`, importing it as `#annex/<module>.js`, which the dist run points to `dist/` (see
   `ava.config.js`), so the same tests cover both. They run in jsdom and offline: the request tests bring their own
   server.
@@ -47,11 +52,12 @@ Everything that runs Node runs in Docker through `make`; `make` alone lists all 
 `tasks.js` with its modules in `tasks/`, run by tasuku; npm scripts and make targets only call it.
 
 - **`make setup`:** a dev environment from scratch: hooks, image, dependencies, test run. Once per clone.
-- **`make start`:** serves `docs/` with live reload, rebuilding `dist/` and the reference on every change to
-  `source/` (`PORT=8443` if 443 is taken; the certificate is self-signed).
-- **`make build`, `make build-docs`:** `dist/` (with the examples' copies), the jsdoc reference.
+- **`make start`:** serves `docs/` with live reload, rebuilding `dist/`, `types/` and the reference on every change
+  to `source/` (`PORT=8443` if 443 is taken; the certificate is self-signed).
+- **`make build`, `make build-docs`:** `dist/` (with the examples' copies) and `types/`, the jsdoc reference.
 - **`make run-tests`:** the suite against `source/`, then `dist/`; `TOPIC=strings` for one module.
-- **`make lint`, `make check-types`:** ESLint, and TypeScript over the tests (and through them the jsdoc).
+- **`make lint`, `make check-types`:** ESLint, and TypeScript over the tests (and through them the declarations,
+  built first).
 - **`make compile`:** build, reference and tests, before every commit.
 - **`make upgrade`:** updates within the ranges, only to releases at least 48 hours old.
 - **`make check-handoff`:** verifies `HANDOFF.md` is encrypted, staged and in every commit of the current branch.
@@ -66,10 +72,16 @@ the container fail.
 Rules for Changes
 -----------------
 
-- **jsdoc serves two readers:** the rendered reference and the IDE's IntelliSense (JetBrains above all, which reads the
-  jsdoc of the sources through TypeScript). A doc block change has to work in both: render it, and look at it from a
-  TypeScript test that imports the function. Follow the patterns the existing modules use for namespaces, typedefs
-  (`TypeDef_…`), classes and function types, rather than inventing new ones.
+- **jsdoc serves two readers:** the rendered reference and the IDE's IntelliSense (JetBrains above all, which reads
+  the declarations TypeScript generates from the jsdoc into `types/`). A doc block change has to work in both: render
+  it, build, and look at it from a TypeScript test that imports the function. Follow the patterns the existing
+  modules use for namespaces, typedefs (`TypeDef_…`), classes and function types, rather than inventing new ones.
+- **Readable interfaces, not typed sources:** the jsdoc makes the library's interfaces readable to TypeScript; the
+  implementations are not typed throughout. Errors TypeScript reports inside function bodies (`checkJs`) are fixed
+  only where the code contradicts its documented types.
+- **Function types for TypeScript 7:** it does not read the closure syntax (`{function(…):…}`) in `@property`, with
+  `?` in front or with `=` for optional parameters, and writes a declaration without the broken part instead. Give
+  such types a `@callback TypeDef_…` and use its name. A class is its own type: no interface typedef next to it.
 - **Doc blocks are complete:** what and why, every parameter with type, optionality and default (defaults matching the
   code), what is thrown, what is returned, `@see` for related functions, examples that actually run.
 - **Every module stands alone:** no dependencies outside the library, no peer dependencies, no side effects on import.
@@ -78,8 +90,16 @@ Rules for Changes
 - **Errors are loud and named:** `Module:function | what went wrong`, built from `MODULE_NAME` and `__methodName__`.
 - **Tests come with every change** to `source/`: normal use, edge cases, expected failures. Tests are read and edited
   by humans, so keep them plain and structured. Coverage never shrinks.
+- **One test per function, class or feature,** named after it, however large it grows: new cases extend that test,
+  never a test of their own.
+- **Tests are reference implementations:** they show consumers how to import annex and handle its types, so they
+  read like consumer code. Import functions, classes and types by their real names (`import {size} from
+  '#annex/basic.js'`, `import type {TypeDef_…}`), never as a namespace (`* as _`): IDEs show a namespace member as
+  a bare property type, without parameter names or docs. The imported names and the tests follow the order of the
+  module's exports. AVA's execution context is `ava`, so library names stay free. Readability for consumers is a
+  reason to rework a test.
 - **What needs a real browser** gets an example on the site instead of (or besides) a unit test.
-- **Generated files are never edited by hand:** `dist/` and `docs/documentation/`.
+- **Generated files are never edited by hand:** `dist/`, `types/` and `docs/documentation/`.
 - **Versioning:** semver. Development tooling uses `~` patch wildcards, client-delivered code is pinned exactly.
 
 

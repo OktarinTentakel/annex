@@ -41,7 +41,28 @@ export type FetchResponse = {
         has: Function;
     };
 };
+/**
+ * @type {Function}
+ *
+ * @returns {Basic.Deferred<Requests.FetchResponse>}
+ *
+ * @memberof Requests
+ */
 export type FetchRequestExecuteFunction = Function;
+/**
+ * @type {Object}
+ *
+ * @property {String} url - the request URL
+ * @property {Object} options - the options with which the request has been created
+ * @property {String} options.method - the request method
+ * @property {?Object} options.headers - the set headers for the request
+ * @property {?String} options.credentials - the credentials setting for the request
+ * @property {?String} options.body - the provided request body of the request
+ * @property {?Number} [options.timeout=10000] - milliseconds until the request fails due to a timeout
+ * @property {Requests.FetchRequestExecuteFunction} execute - call this to execute the request
+ *
+ * @memberof Requests
+ */
 export type FetchRequest = {
     /**
      * - the request URL
@@ -81,29 +102,6 @@ export type FetchRequest = {
  * @property {Function} headers.entries - returns an Iterable containing the [key, value] pairs for every header in the response, transform to array with Array.from
  * @property {Function} headers.get - returns the value associated with the given key
  * @property {Function} headers.has - returns a boolean asserting the existence of a value for the given key among the response headers
- *
- * @memberof Requests
- */
-/**
- * @typedef FetchRequestExecuteFunction
- * @type {Function}
- *
- * @returns {Basic.Deferred<Requests.FetchResponse>}
- *
- * @memberof Requests
- */
-/**
- * @typedef FetchRequest
- * @type {Object}
- *
- * @property {String} url - the request URL
- * @property {Object} options - the options with which the request has been created
- * @property {String} options.method - the request method
- * @property {?Object} options.headers - the set headers for the request
- * @property {?String} options.credentials - the credentials setting for the request
- * @property {?String} options.body - the provided request body of the request
- * @property {?Number} [options.timeout=10000] - milliseconds until the request fails due to a timeout
- * @property {Requests.FetchRequestExecuteFunction} execute - call this to execute the request
  *
  * @memberof Requests
  */
@@ -155,8 +153,40 @@ export type FetchRequest = {
  * ;
  */
 export declare function createFetchRequest(url: string, options?: Object | null, useNative?: (boolean | null) | string): Requests.FetchRequest;
+/**
+ * @type {Object|HTMLElement|String}
+ *
+ * @memberof Requests
+ */
 export type JsonFetchResponse = Object | HTMLElement | String;
+/**
+ * @type {Function}
+ *
+ * @param {?String} [resolveTo='object'] - defines what the response should resolve to, may either be "object", "element" or "raw"
+ * @param {?HTMLElement|Object} [insertTarget=null] - defines if the retrieved value should be inserted as a dom element and if so where; if this is an element, the value gets appended into that as a script tag, otherwise the properties below apply
+ * @param {?HTMLElement} [insertTarget.element] - target element in relation to which the resolved value should be inserted into the dom
+ * @param {?String} [insertTarget.position] - defines where, in relation to the target element, the resolved value will be inserted, see insertNode for more details
+ * @param {?String} [dataId=null] - if you need an identifier, to find inserted elements again after they are inserted into dom, you can define an id here, which will be set as the "data-id" attribute on the created node
+ * @returns {Basic.Deferred<Requests.JsonFetchResponse>}
+ *
+ * @memberof Requests
+ * @see insertNode
+ */
 export type JsonFetchRequestExecuteFunction = Function;
+/**
+ * @type {Object}
+ *
+ * @property {String} url - the request URL
+ * @property {Object} options - the options with which the request has been created
+ * @property {String} options.method - the request method
+ * @property {?Object} options.headers - the set headers for the request
+ * @property {?String} options.credentials - the credentials setting for the request
+ * @property {?String} options.body - the provided request body of the request
+ * @property {?Number} [options.timeout=10000] - milliseconds until the request fails due to a timeout
+ * @property {Requests.JsonFetchRequestExecuteFunction} execute - call this to execute the request
+ *
+ * @memberof Requests
+ */
 export type JsonFetchRequest = {
     /**
      * - the request URL
@@ -179,41 +209,6 @@ export type JsonFetchRequest = {
 };
 /**
  * @namespace Requests:createJsonRequest
- */
-/**
- * @typedef JsonFetchResponse
- * @type {Object|HTMLElement|String}
- *
- * @memberof Requests
- */
-/**
- * @typedef JsonFetchRequestExecuteFunction
- * @type {Function}
- *
- * @param {?String} [resolveTo='object'] - defines what the response should resolve to, may either be "object", "element" or "raw"
- * @param {?HTMLElement|Object} [insertTarget=null] - defines if the retrieved value should be inserted as a dom element and if so where; if this is an element, the value gets appended into that as a script tag, otherwise the properties below apply
- * @param {?HTMLElement} [insertTarget.element] - target element in relation to which the resolved value should be inserted into the dom
- * @param {?String} [insertTarget.position] - defines where, in relation to the target element, the resolved value will be inserted, see insertNode for more details
- * @param {?String} [dataId=null] - if you need an identifier, to find inserted elements again after they are inserted into dom, you can define an id here, which will be set as the "data-id" attribute on the created node
- * @returns {Basic.Deferred<Requests.JsonFetchResponse>}
- *
- * @memberof Requests
- * @see insertNode
- */
-/**
- * @typedef JsonFetchRequest
- * @type {Object}
- *
- * @property {String} url - the request URL
- * @property {Object} options - the options with which the request has been created
- * @property {String} options.method - the request method
- * @property {?Object} options.headers - the set headers for the request
- * @property {?String} options.credentials - the credentials setting for the request
- * @property {?String} options.body - the provided request body of the request
- * @property {?Number} [options.timeout=10000] - milliseconds until the request fails due to a timeout
- * @property {Requests.JsonFetchRequestExecuteFunction} execute - call this to execute the request
- *
- * @memberof Requests
  */
 /**
  * This method creates a special version of a FetchRequest specifically designed to retrieve JSON data.
@@ -250,6 +245,17 @@ export type JsonFetchRequest = {
  * ;
  */
 export declare function createJsonRequest(url: string, options?: Object | null, useNative?: (boolean | null) | string, strict?: boolean | null): Requests.JsonFetchRequest;
+/**
+ * @type {Object}
+ *
+ * @property {URL} url - the current request URL, build from baseUrl and path
+ * @property {Object} options - the current options with which requests are been created, build from baseOptions and options, see createFetchRequest for details
+ * @property {URLSearchParams} params - the current URL params
+ * @property {Object} data - the current payload to be sent with requests like POST and PUT
+ *
+ * @memberof Requests
+ * @see createFetchRequest
+ */
 export type RestfulJsonClientConfig = {
     /**
      * - the current request URL, build from baseUrl and path
@@ -270,18 +276,6 @@ export type RestfulJsonClientConfig = {
 };
 /**
  * @namespace Requests:RestfulJsonClient
- */
-/**
- * @typedef RestfulJsonClientConfig
- * @type {Object}
- *
- * @property {URL} url - the current request URL, build from baseUrl and path
- * @property {Object} options - the current options with which requests are been created, build from baseOptions and options, see createFetchRequest for details
- * @property {URLSearchParams} params - the current URL params
- * @property {Object} data - the current payload to be sent with requests like POST and PUT
- *
- * @memberof Requests
- * @see createFetchRequest
  */
 /**
  * This class provides a dedicated client for restful operations against an API via JSON payloads and responses.
@@ -481,8 +475,41 @@ declare class RestfulJsonClient {
     private #toFlatEntries;
 }
 export { RestfulJsonClient };
+/**
+ * @type {HTMLElement|String}
+ *
+ * @memberof Requests
+ */
 export type JsFetchResponse = HTMLElement | String;
+/**
+ * @type {Function}
+ *
+ * @param {?String} [resolveTo='element'] - defines what the response should resolve to, may either be "element", "raw" or "sourced-element" (which is the special case to insert a script with a src instead of doing a real request)
+ * @param {?HTMLElement|Object} [insertTarget=null] - defines if the retrieved value should be inserted as a dom element and if so where; if this is an element, the value gets appended into that as a script tag, otherwise the properties below apply
+ * @param {?HTMLElement} [insertTarget.element] - target element in relation to which the resolved value should be inserted into the dom
+ * @param {?String} [insertTarget.position] - defines where, in relation to the target element, the resolved value will be inserted, see insertNode for more details
+ * @param {?String} [dataId=null] - if you need an identifier, to find inserted elements again after they are inserted into dom, you can define an id here, which will be set as the "data-id" attribute on the created node
+ * @param {?Boolean} [resolveSourcedOnInsert=false] - normally sourced elements resolve on load to work with the request as far as possible, but if you want to ignore the request after insertion, you may set this parameter to "true", resulting in immediate resolution after insertion
+ * @returns {Basic.Deferred<Requests.JsFetchResponse>}
+ *
+ * @memberof Requests
+ * @see insertNode
+ */
 export type JsFetchRequestExecuteFunction = Function;
+/**
+ * @type {Object}
+ *
+ * @property {String} url - the request URL
+ * @property {Object} options - the options with which the request has been created
+ * @property {String} options.method - the request method
+ * @property {?Object} options.headers - the set headers for the request
+ * @property {?String} options.credentials - the credentials setting for the request
+ * @property {?String} options.body - the provided request body of the request
+ * @property {?Number} [options.timeout=10000] - milliseconds until the request fails due to a timeout
+ * @property {Requests.JsFetchRequestExecuteFunction} execute - call this to execute the request
+ *
+ * @memberof Requests
+ */
 export type JsFetchRequest = {
     /**
      * - the request URL
@@ -505,42 +532,6 @@ export type JsFetchRequest = {
 };
 /**
  * @namespace Requests:createJsRequest
- */
-/**
- * @typedef JsFetchResponse
- * @type {HTMLElement|String}
- *
- * @memberof Requests
- */
-/**
- * @typedef JsFetchRequestExecuteFunction
- * @type {Function}
- *
- * @param {?String} [resolveTo='element'] - defines what the response should resolve to, may either be "element", "raw" or "sourced-element" (which is the special case to insert a script with a src instead of doing a real request)
- * @param {?HTMLElement|Object} [insertTarget=null] - defines if the retrieved value should be inserted as a dom element and if so where; if this is an element, the value gets appended into that as a script tag, otherwise the properties below apply
- * @param {?HTMLElement} [insertTarget.element] - target element in relation to which the resolved value should be inserted into the dom
- * @param {?String} [insertTarget.position] - defines where, in relation to the target element, the resolved value will be inserted, see insertNode for more details
- * @param {?String} [dataId=null] - if you need an identifier, to find inserted elements again after they are inserted into dom, you can define an id here, which will be set as the "data-id" attribute on the created node
- * @param {?Boolean} [resolveSourcedOnInsert=false] - normally sourced elements resolve on load to work with the request as far as possible, but if you want to ignore the request after insertion, you may set this parameter to "true", resulting in immediate resolution after insertion
- * @returns {Basic.Deferred<Requests.JsFetchResponse>}
- *
- * @memberof Requests
- * @see insertNode
- */
-/**
- * @typedef JsFetchRequest
- * @type {Object}
- *
- * @property {String} url - the request URL
- * @property {Object} options - the options with which the request has been created
- * @property {String} options.method - the request method
- * @property {?Object} options.headers - the set headers for the request
- * @property {?String} options.credentials - the credentials setting for the request
- * @property {?String} options.body - the provided request body of the request
- * @property {?Number} [options.timeout=10000] - milliseconds until the request fails due to a timeout
- * @property {Requests.JsFetchRequestExecuteFunction} execute - call this to execute the request
- *
- * @memberof Requests
  */
 /**
  * This method creates a special version of a FetchRequest specifically designed to retrieve JavaScript.
@@ -590,8 +581,42 @@ export type JsFetchRequest = {
  * ;
  */
 export declare function createJsRequest(url: string, options?: Object | null, useNative?: (boolean | null) | string, strict?: boolean | null): Requests.JsFetchRequest;
+/**
+ * @type {HTMLElement|String}
+ *
+ * @memberof Requests
+ */
 export type CssFetchResponse = HTMLElement | String;
+/**
+ * @type {Function}
+ *
+ * @param {?String} [resolveTo='element'] - defines what the response should resolve to, may either be "element", "raw" or "sourced-element" (which is the special case to insert a link with a href instead of doing a real request)
+ * @param {?HTMLElement|Object} [insertTarget=null] - defines if the retrieved value should be inserted as a dom element and if so where; if this is an element, the value gets appended into that as a style/link tag, otherwise the properties below apply
+ * @param {?HTMLElement} [insertTarget.element] - target element in relation to which the resolved value should be inserted into the dom
+ * @param {?String} [insertTarget.position] - defines where, in relation to the target element, the resolved value will be inserted, see insertNode for more details
+ * @param {?String} [dataId=null] - if you need an identifier, to find inserted elements again after they are inserted into dom, you can define an id here, which will be set as the "data-id" attribute on the created node
+ * @param {?String} [media='all'] - define the style's media attribute here to target the output device(s), could be "screen" or "print" for example
+ * @param {?Boolean} [resolveSourcedOnInsert=false] - normally sourced elements resolve on load to work with the request as far as possible, but if you want to ignore the request after insertion, you may set this parameter to "true", resulting in immediate resolution after insertion
+ * @returns {Basic.Deferred<Requests.CssFetchResponse>}
+ *
+ * @memberof Requests
+ * @see insertNode
+ */
 export type CssFetchRequestExecuteFunction = Function;
+/**
+ * @type {Object}
+ *
+ * @property {String} url - the request URL
+ * @property {Object} options - the options with which the request has been created
+ * @property {String} options.method - the request method
+ * @property {?Object} options.headers - the set headers for the request
+ * @property {?String} options.credentials - the credentials setting for the request
+ * @property {?String} options.body - the provided request body of the request
+ * @property {?Number} [options.timeout=10000] - milliseconds until the request fails due to a timeout
+ * @property {Requests.CssFetchRequestExecuteFunction} execute - call this to execute the request
+ *
+ * @memberof Requests
+ */
 export type CssFetchRequest = {
     /**
      * - the request URL
@@ -614,43 +639,6 @@ export type CssFetchRequest = {
 };
 /**
  * @namespace Requests:createCssRequest
- */
-/**
- * @typedef CssFetchResponse
- * @type {HTMLElement|String}
- *
- * @memberof Requests
- */
-/**
- * @typedef CssFetchRequestExecuteFunction
- * @type {Function}
- *
- * @param {?String} [resolveTo='element'] - defines what the response should resolve to, may either be "element", "raw" or "sourced-element" (which is the special case to insert a link with a href instead of doing a real request)
- * @param {?HTMLElement|Object} [insertTarget=null] - defines if the retrieved value should be inserted as a dom element and if so where; if this is an element, the value gets appended into that as a style/link tag, otherwise the properties below apply
- * @param {?HTMLElement} [insertTarget.element] - target element in relation to which the resolved value should be inserted into the dom
- * @param {?String} [insertTarget.position] - defines where, in relation to the target element, the resolved value will be inserted, see insertNode for more details
- * @param {?String} [dataId=null] - if you need an identifier, to find inserted elements again after they are inserted into dom, you can define an id here, which will be set as the "data-id" attribute on the created node
- * @param {?String} [media='all'] - define the style's media attribute here to target the output device(s), could be "screen" or "print" for example
- * @param {?Boolean} [resolveSourcedOnInsert=false] - normally sourced elements resolve on load to work with the request as far as possible, but if you want to ignore the request after insertion, you may set this parameter to "true", resulting in immediate resolution after insertion
- * @returns {Basic.Deferred<Requests.CssFetchResponse>}
- *
- * @memberof Requests
- * @see insertNode
- */
-/**
- * @typedef CssFetchRequest
- * @type {Object}
- *
- * @property {String} url - the request URL
- * @property {Object} options - the options with which the request has been created
- * @property {String} options.method - the request method
- * @property {?Object} options.headers - the set headers for the request
- * @property {?String} options.credentials - the credentials setting for the request
- * @property {?String} options.body - the provided request body of the request
- * @property {?Number} [options.timeout=10000] - milliseconds until the request fails due to a timeout
- * @property {Requests.CssFetchRequestExecuteFunction} execute - call this to execute the request
- *
- * @memberof Requests
  */
 /**
  * This method creates a special version of a FetchRequest specifically designed to retrieve Cascading Stylesheets.
@@ -697,8 +685,42 @@ export type CssFetchRequest = {
  * ;
  */
 export declare function createCssRequest(url: string, options?: Object | null, useNative?: (boolean | null) | string, strict?: boolean | null): Requests.CssFetchRequest;
+/**
+ * @type {HTMLElement|Array<HTMLElement>|String}
+ *
+ * @memberof Requests
+ */
 export type HtmlFetchResponse = HTMLElement | Array<HTMLElement> | String;
+/**
+ * @type {Function}
+ *
+ * @param {?String} [resolveTo='element'] - defines what the response should resolve to, may either be "element" or "raw"
+ * @param {?HTMLElement|Object} [insertTarget=null] - defines if the retrieved value should be inserted as a dom element and if so where; if this is an element, the value gets appended into that as (a) node(s), otherwise the properties below apply
+ * @param {?HTMLElement} [insertTarget.element] - target element in relation to which the resolved value should be inserted into the dom
+ * @param {?String} [insertTarget.position] - defines where, in relation to the target element, the resolved value will be inserted, see insertNode for more details
+ * @param {?String} [dataId=null] - if you need an identifier, to find inserted elements again after they are inserted into dom, you can define an id here, which will be set as the "data-id" attribute on the created node(s)
+ * @param {?String} [selector=null] - if you'd like to preselect something from the result, you may define a regular query selector to find matching elements in the result
+ * @param {?Boolean} [selectAll=false] - usually, if a selector is defined, we select a single element, if you need to select a list, set this to true
+ * @returns {Basic.Deferred<Requests.HtmlFetchResponse>}
+ *
+ * @memberof Requests
+ * @see insertNode
+ */
 export type HtmlFetchRequestExecuteFunction = Function;
+/**
+ * @type {Object}
+ *
+ * @property {String} url - the request URL
+ * @property {Object} options - the options with which the request has been created
+ * @property {String} options.method - the request method
+ * @property {?Object} options.headers - the set headers for the request
+ * @property {?String} options.credentials - the credentials setting for the request
+ * @property {?String} options.body - the provided request body of the request
+ * @property {?Number} [options.timeout=10000] - milliseconds until the request fails due to a timeout
+ * @property {Requests.HtmlFetchRequestExecuteFunction} execute - call this to execute the request
+ *
+ * @memberof Requests
+ */
 export type HtmlFetchRequest = {
     /**
      * - the request URL
@@ -721,43 +743,6 @@ export type HtmlFetchRequest = {
 };
 /**
  * @namespace Requests:createHtmlRequest
- */
-/**
- * @typedef HtmlFetchResponse
- * @type {HTMLElement|Array<HTMLElement>|String}
- *
- * @memberof Requests
- */
-/**
- * @typedef HtmlFetchRequestExecuteFunction
- * @type {Function}
- *
- * @param {?String} [resolveTo='element'] - defines what the response should resolve to, may either be "element" or "raw"
- * @param {?HTMLElement|Object} [insertTarget=null] - defines if the retrieved value should be inserted as a dom element and if so where; if this is an element, the value gets appended into that as (a) node(s), otherwise the properties below apply
- * @param {?HTMLElement} [insertTarget.element] - target element in relation to which the resolved value should be inserted into the dom
- * @param {?String} [insertTarget.position] - defines where, in relation to the target element, the resolved value will be inserted, see insertNode for more details
- * @param {?String} [dataId=null] - if you need an identifier, to find inserted elements again after they are inserted into dom, you can define an id here, which will be set as the "data-id" attribute on the created node(s)
- * @param {?String} [selector=null] - if you'd like to preselect something from the result, you may define a regular query selector to find matching elements in the result
- * @param {?Boolean} [selectAll=false] - usually, if a selector is defined, we select a single element, if you need to select a list, set this to true
- * @returns {Basic.Deferred<Requests.HtmlFetchResponse>}
- *
- * @memberof Requests
- * @see insertNode
- */
-/**
- * @typedef HtmlFetchRequest
- * @type {Object}
- *
- * @property {String} url - the request URL
- * @property {Object} options - the options with which the request has been created
- * @property {String} options.method - the request method
- * @property {?Object} options.headers - the set headers for the request
- * @property {?String} options.credentials - the credentials setting for the request
- * @property {?String} options.body - the provided request body of the request
- * @property {?Number} [options.timeout=10000] - milliseconds until the request fails due to a timeout
- * @property {Requests.HtmlFetchRequestExecuteFunction} execute - call this to execute the request
- *
- * @memberof Requests
  */
 /**
  * This method creates a special version of a FetchRequest specifically designed to retrieve HTML content.

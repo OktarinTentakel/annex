@@ -136,6 +136,15 @@ export declare function detectAppleDevice(additionalTest?: Function | null): "ip
  * //=> "en"
  */
 export declare function getBrowserLanguage(fallbackLanguage?: string | null): string | null;
+/**
+ *
+ * @property {string} code - the lang value, can be a language or a full locale
+ * @property {?string} country=null - the locale's lowercase country code, if there is one
+ * @property {string} language - the locale's lowercase language code
+ * @property {boolean} isFallback=false - true if the locale was determined by a fallback value
+ *
+ * @memberof Context
+ */
 export type TypeDef_LocaleInformation = {
     /**
      * - the lang value, can be a language or a full locale
@@ -156,16 +165,6 @@ export type TypeDef_LocaleInformation = {
 };
 /**
  * @namespace Context:getLocale
- */
-/**
- * @typedef {Object} TypeDef_LocaleInformation
- *
- * @property {string} code - the lang value, can be a language or a full locale
- * @property {?string} country=null - the locale's lowercase country code, if there is one
- * @property {string} language - the locale's lowercase language code
- * @property {boolean} isFallback=false - true if the locale was determined by a fallback value
- *
- * @memberof Context
  */
 /**
  * Evaluates the document's locale by having a look at the HTML element's lang-attribute.

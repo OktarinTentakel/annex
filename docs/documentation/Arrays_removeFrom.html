@@ -70,7 +70,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="arrays.js.html">arrays.js</a>, <a href="arrays.js.html#line30">line 30</a>
+        <a href="arrays.js.html">arrays.js</a>, <a href="arrays.js.html#line102">line 102</a>
     </li></ul></dd>
     
 
@@ -106,42 +106,28 @@
 
     
 
-    <h4 class="name" id="removeFrom"><span class="type-signature"></span>removeFrom<span class="signature">(target, from, to<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {Array}</span></h4>
+    <h4 class="name" id="removeFrom"><span class="type-signature"></span>removeFrom<span class="signature">(target, from, to<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {Array.&lt;T>}</span></h4>
 
     
 
 
 
 <div class="description">
-    <p>Removes Elements from an Array.</p>
-<p>Does not modify the original.</p>
-<p>This function supports multiple parameter overrides, the most simple one being numerical &quot;from&quot; and &quot;to&quot;,
-to remove an index-based part of the array. &quot;from&quot; and &quot;to&quot; are inclusive in that case.
-If you only provide &quot;from&quot;, that exact index is removed.</p>
-<p>Keep in mind that &quot;from&quot; has to reference an element physically before &quot;to&quot;, since we slice from left to right.
-For example, [1, 2, 3, 4].
-Here &quot;from=-1&quot; and &quot;to=-3&quot; are illegal since &quot;from&quot; references a later element than &quot;to&quot;.
-If we use &quot;from=2&quot; and &quot;to=-1&quot;, &quot;from&quot; is numerically bigger but references an earlier element than -1
-(which is the last element), which is totally okay.</p>
-<p>Apart from those basic index-cases, &quot;from&quot; can almost be any value to search for in the array.</p>
-<p>If you provide a string for &quot;from&quot; everything matching that string with its string representation will be removed
-(you can provide stringification for objects via the toString method, see:
-https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/toString).</p>
-<p>Everything else (except collections) provided for &quot;from&quot; will determine the element(s)
-to remove by identity (===).</p>
-<p>If you want to remove several elements at once, you may provide an iterable collection as &quot;from&quot;.
-This also makes it possible to actually remove numbers from an array by identity:
-define the number(s) as an array to signal that these are no indices.
-If you need to remove a collection from the array by reference, either put the collection in an array or set
-&quot;to&quot; to true, to force the collection being treated as a reference.</p>
-<p>Iterable collections, usable in &quot;from&quot; in the sense of this method, are:</p>
-<ul>
-<li>PlainObject (using the values as the list)</li>
-<li>Array</li>
-<li>Set</li>
-<li>Map (using the values as the list)
-To remove these by reference from target, instead of iterating them, set &quot;to&quot; to true.</li>
-</ul>
+    <p>Removes elements from an array, by index, by index range or by value, and returns a new array.
+The original stays as it is.</p>
+<p><strong>By index:</strong> a number as <code>from</code> removes the element at that index, together with <code>to</code> all elements from <code>from</code>
+up to and including <code>to</code>. Negative indices count from the back, -1 being the last element. <code>from</code> must not come
+after <code>to</code> if both count from the same end (-1 and -3 throw); with mixed signs, ends that cross on a short array
+remove nothing. Indices past either end are cut off, as <code>slice</code> does, so an index past the end removes nothing.
+Fractional indices are truncated.</p>
+<p><strong>By value:</strong> a string removes every element whose string representation equals it (objects provide one through
+<a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/toString">toString</a>).
+Any other value removes every element identical to it, compared as <code>includes</code> does, so NaN matches NaN.</p>
+<p><strong>By several values:</strong> an array, a Set, a Map or a plain object as <code>from</code> removes each of its values (for a Map
+and a plain object their values, not their keys), each one as described above. This is how to remove numbers by
+value: <code>[3]</code> instead of <code>3</code>. To remove such a collection itself by identity, set <code>to</code> to true or put the
+collection into an array. An empty collection removes nothing. Other iterables, such as a NodeList, are values
+like any other and removed by identity.</p>
 </div>
 
 
@@ -187,7 +173,7 @@ To remove these by reference from target, instead of iterating them, set &quot;t
             <td class="type">
             
                 
-<span class="param-type">Array</span>
+<span class="param-type">Array.&lt;T></span>
 
 
             
@@ -228,16 +214,16 @@ To remove these by reference from target, instead of iterating them, set &quot;t
 <span class="param-type">string</span>
 |
 
+<span class="param-type">Array.&lt;*></span>
+|
+
+<span class="param-type">Set.&lt;*></span>
+|
+
+<span class="param-type">Map.&lt;*, *></span>
+|
+
 <span class="param-type">Object.&lt;string, *></span>
-|
-
-<span class="param-type">Array</span>
-|
-
-<span class="param-type">Set</span>
-|
-
-<span class="param-type">Map</span>
 |
 
 <span class="param-type">*</span>
@@ -262,11 +248,9 @@ To remove these by reference from target, instead of iterating them, set &quot;t
                 </td>
             
 
-            <td class="description last"><p>numerical index to start removing from
-(can also be negative to start counting from back), a string to identify elements to remove by their string
-representation or any other value identifying elements to remove by identity, if this is an iterable
-collection, the collection is iterated instead of being treated as a reference, enforce treatment as
-a reference, by setting &quot;to&quot; to true</p></td>
+            <td class="description last"><p>an index (negative counts from the
+back), a string to match the elements' string representations, a collection of values to remove each, or any
+other value to remove by identity</p></td>
         </tr>
 
     
@@ -308,9 +292,9 @@ a reference, by setting &quot;to&quot; to true</p></td>
                 </td>
             
 
-            <td class="description last"><p>index to end removing (can also be negative to start counting from back),
-if true, &quot;from&quot; defines a given iterable collection to be removed by reference, instead of removing the
-contained values, with this you can remove an array from an array for example</p></td>
+            <td class="description last"><p>with an index as <code>from</code>, the last index to remove (negative counts from the
+back), nullish or false to remove the element at <code>from</code> alone; true removes <code>from</code> by identity, even a number
+or a collection</p></td>
         </tr>
 
     
@@ -351,7 +335,7 @@ contained values, with this you can remove an array from an array for example</p
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="arrays.js.html">arrays.js</a>, <a href="arrays.js.html#line104">line 104</a>
+        <a href="arrays.js.html">arrays.js</a>, <a href="arrays.js.html#line167">line 167</a>
     </li></ul></dd>
     
 
@@ -373,13 +357,13 @@ contained values, with this you can remove an array from an array for example</p
 
 
 <h5>Throws:</h5>
-
-        
+<ul>
+        <li>
 
 <dl>
     <dt>
         <div class="param-desc">
-        <p>if target is not an array‚</p>
+        <p>if target is not an array</p>
         </div>
     </dt>
     <dd></dd>
@@ -399,15 +383,69 @@ contained values, with this you can remove an array from an array for example</p
     <dd></dd>
 </dl>
 
-
+</li>
     
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if an index is not finite (NaN or Infinity)</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if <code>from</code> comes after <code>to</code>, both counting from the same end</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    </ul>
 
 
 <h5>Returns:</h5>
 
         
 <div class="param-desc">
-    new array without index/range/matches
+    a new array without the removed elements
 </div>
 
 
@@ -418,7 +456,7 @@ contained values, with this you can remove an array from an array for example</p
     </dt>
     <dd>
         
-<span class="param-type">Array</span>
+<span class="param-type">Array.&lt;T></span>
 
 
     </dd>
@@ -429,23 +467,30 @@ contained values, with this you can remove an array from an array for example</p
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>removeFrom([1, 2, 3, 4, 5], 0, 2);
-//=> [4, 5]
+    <pre class="prettyprint"><code>removeFrom(['apple', 'banana', 'cherry', 'date'], 1, 2);
+//=> ['apple', 'date']
 
-removeFrom([1, 2, 3, 4, 5], -3, -1);
+removeFrom(['apple', 'banana', 'cherry', 'date'], -2, -1);
+//=> ['apple', 'banana']
+
+removeFrom(['apple', 'banana', 'cherry'], 5);
+//=> ['apple', 'banana', 'cherry']
+
+removeFrom(['apple', 'banana', 'cherry'], -1, -2);
+//=> throws Error('Arrays:removeFrom | "from" must not come after "to"')
+
+removeFrom([404, '404', {toString(){ return '404'; }}, 200], '404');
+//=> [200]
+
+removeFrom([3, 1, 3, 2], [3]);
 //=> [1, 2]
 
-removeFrom([{a : 'b', toString(){ return 'b'; }}, 'b', b, 1], 'b');
-//=> [b, 1]
+removeFrom([NaN, 0, 1], new Set([NaN, 0]));
+//=> [1]
 
-removeFrom([{a : 'b', toString(){ return 'b'; }}, 'b', b, 1], b);
-//=> [{a : 'b', toString(){ return 'b'; }}, 'b', 1]
-
-removeFrom([true, true, false, true, true], true)
-//=> [false]
-
-removeFrom([{a : 'b', toString(){ return 'b'; }}, 'b', b, 1, 2], ['b', b, 2]);
-//=> [1]</code></pre>
+const selected = ['red', 'blue'];
+removeFrom([selected, 'red', 'blue'], selected, true);
+//=> ['red', 'blue']</code></pre>
 
 
 
@@ -471,7 +516,7 @@ removeFrom([{a : 'b', toString(){ return 'b'; }}, 'b', b, 1, 2], ['b', b, 2]);
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Tue Dec 15 2026 22:54:59 GMT+0000 (Coordinated Universal Time)
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Wed Dec 16 2026 17:23:05 GMT+0000 (Coordinated Universal Time)
 </footer>
 
 <script> prettyPrint(); </script>

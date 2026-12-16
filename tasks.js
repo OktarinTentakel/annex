@@ -213,12 +213,17 @@ function generateTypes(){
 	return task('generating types/', async ({setStatus, setOutput}) => {
 		setStatus('generating');
 
-		const {declarationNames, brokenModuleNames} = await buildTypes();
+		const {declarationNames, brokenModuleNames, attachedTypedefCount} = await buildTypes();
 
 		setStatus('generated');
 		setOutput(
 			`${declarationNames.length} declarations in ${toRepositoryPath(TYPES_DIR)}/`
 			+ ((brokenModuleNames.length > 0) ? `\n  not compiling yet, awaiting rework: ${brokenModuleNames.join(', ')}` : '')
+			+ (
+				(attachedTypedefCount > 0)
+					? `\n  ${attachedTypedefCount} typedef doc blocks moved onto their types`
+					: '\n  no typedef doc blocks left apart by TypeScript, attachTypedefDocs in tasks/types.js can go'
+			)
 		);
 	}, {showTime : true});
 }

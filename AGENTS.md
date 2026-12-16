@@ -109,6 +109,16 @@ Comments and Documentation
 
 - **Style:** the project's own: section headers (`//###[ … ]###`), `if( … ){`, grouped `const` declarations, single
   quotes, template literals for interpolation.
+- **File banners:** every module opens with a doc block in the intro format: `~NAME~` in capitals, the module's
+  intro and `@file` as the last tag, followed by the bare `@namespace Module` block. `jsdoc-plugins/file-intro`
+  shows the intro on the module's namespace page (and fails the build if that namespace has a description of its
+  own), so write it for people using annex. No `/*!` banners: minifiers keep them, and `dist/` carries the
+  package's banner.
+- **Doc blocks close with `**/`** on a line of their own (`/**` … ` **/`), so editors never read the extra `*` as
+  part of the text; a one-line block closes with `*/`.
+- **Private helpers get doc blocks too:** a short description, `@param` and `@returns` with types, and `@private`,
+  which keeps them out of the reference; no examples needed. They give the IDE's hover inside the module and type
+  the helper for `checkJs`. Not exported, they never reach `types/`.
 - **Tone:** concise, friendly and useful to a dev in a hurry; say why, not just what. Doc blocks end up in tooltips,
   so they must read well there.
 - **No history in comments:** describe how things are, never how they were.

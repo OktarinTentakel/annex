@@ -1,12 +1,16 @@
-/*!
- * Module Animation
- */
-
 /**
+ * ~ANIMATION~
+ *
  * Easing curves for scripted animations, and CSS transitions that tell when they are done.
  *
+ * @file
+ **/
+
+
+
+/**
  * @namespace Animation
- */
+ **/
 
 const MODULE_NAME = 'Animation';
 
@@ -57,7 +61,13 @@ const
 
 //###[ HELPERS ]########################################################################################################
 
-// settles the transition the element is waiting for, if any, the way that transition's own call asked for
+/**
+ * Settles the transition the element is waiting for, if any, the way that transition's own call asked for:
+ * rejected with an "interrupted" error or resolved with the element.
+ *
+ * @param {HTMLElement|SVGElement} element - the element whose running transition is interrupted
+ * @private
+ **/
 function interruptRunningTransition(element){
 	const runningTransition = RUNNING_TRANSITIONS.get(element);
 
@@ -75,8 +85,14 @@ function interruptRunningTransition(element){
 
 
 
-// a copy of the style changes, with a transition value given under one key applied under its vendor siblings as well;
-// where several keys of a group have values, the first one in the group's order wins
+/**
+ * Copies the style changes, applying a transition value given under one key under its vendor siblings as well.
+ * Where several keys of a group have values, the first one in the group's order wins.
+ *
+ * @param {Object<string,*>} styleChanges - the style changes, never mutated
+ * @returns {Object<string,*>} a copy with the transition values spread to all keys of their group
+ * @private
+ **/
 function copyTransitionToVendorProperties(styleChanges){
 	const styles = {...styleChanges};
 
@@ -95,7 +111,15 @@ function copyTransitionToVendorProperties(styleChanges){
 
 
 
-// adds or removes classes given as a string of names separated by any whitespace, or as an array of such strings
+/**
+ * Adds or removes classes given as a string of names separated by any whitespace, or as an array of such strings.
+ * Empty names and nullish values are skipped.
+ *
+ * @param {HTMLElement|SVGElement} element - the element to change the classes of
+ * @param {?(string|Array<string>)} classNames - the class names to add or remove
+ * @param {('add'|'remove')} method - the classList method to apply
+ * @private
+ **/
 function changeClasses(element, classNames, method){
 	[].concat(classNames ?? [])
 		.flatMap(names => `${names}`.split(/\s+/))
@@ -108,7 +132,14 @@ function changeClasses(element, classNames, method){
 
 
 
-// computed time values ("0.3s, 1.5s") as milliseconds; browsers compute seconds, milliseconds are read all the same
+/**
+ * Reads a list of computed time values ("0.3s, 1.5s") as milliseconds. Browsers compute seconds, milliseconds are
+ * read all the same; unreadable values count as 0.
+ *
+ * @param {?string} value - the computed value of a time list property
+ * @returns {Array<number>} the times in whole milliseconds, empty for an empty or missing value
+ * @private
+ **/
 function parseTimeList(value){
 	return `${value ?? ''}`
 		.split(',')
@@ -123,9 +154,16 @@ function parseTimeList(value){
 
 
 
-// the milliseconds until the element's last transition has ended: per transitioned property its delay plus its
-// duration, from the computed styles, where the lists of durations and delays repeat to match the list of properties;
-// null if the environment computes no durations at all
+/**
+ * Computes the milliseconds until the element's last transition has ended: per transitioned property its delay plus
+ * its duration, from the computed styles, where the lists of durations and delays repeat to match the list of
+ * properties.
+ *
+ * @param {HTMLElement|SVGElement} element - the element to read the computed transition of
+ * @returns {?number} the milliseconds, 0 for "transition-property: none", null if the environment computes no
+ *   durations at all
+ * @private
+ **/
 function getLongestTransitionMs(element){
 	const
 		styles = globalThis.getComputedStyle(element),
@@ -152,7 +190,7 @@ function getLongestTransitionMs(element){
 
 /**
  * @namespace Animation:EasingFunctions
- */
+ **/
 
 /**
  * An easing: maps the progress of an animation in time to the progress of the animated value, both running from 0 at
@@ -163,7 +201,7 @@ function getLongestTransitionMs(element){
  * @returns {number} the animated value's progress, 0 for a t of 0 and 1 for a t of 1
  *
  * @memberof Animation
- */
+ **/
 
 /**
  * The basic easings for scripted animations: linear, and the polynomial ones of degree two to five (quad, cubic,
@@ -184,98 +222,98 @@ function getLongestTransitionMs(element){
  *
  * // functions taking an easing by name, such as scrollTo, accept the keys
  * scrollTo(window, 1000, 0, 'easeInOutQuint');
- */
+ **/
 export const EasingFunctions = {
 	/**
 	 * Constant speed, no easing.
 	 *
 	 * @type {TypeDef_EasingFunction}
 	 * @memberof Animation:EasingFunctions
-	 */
+	 **/
 	linear : t => t,
 	/**
 	 * Quadratic, accelerating from zero speed.
 	 *
 	 * @type {TypeDef_EasingFunction}
 	 * @memberof Animation:EasingFunctions
-	 */
+	 **/
 	easeInQuad : t => t*t,
 	/**
 	 * Quadratic, decelerating to zero speed.
 	 *
 	 * @type {TypeDef_EasingFunction}
 	 * @memberof Animation:EasingFunctions
-	 */
+	 **/
 	easeOutQuad : t => t*(2-t),
 	/**
 	 * Quadratic, accelerating until halfway, then decelerating.
 	 *
 	 * @type {TypeDef_EasingFunction}
 	 * @memberof Animation:EasingFunctions
-	 */
+	 **/
 	easeInOutQuad : t => t<.5 ? 2*t*t : -1+(4-2*t)*t,
 	/**
 	 * Cubic, accelerating from zero speed.
 	 *
 	 * @type {TypeDef_EasingFunction}
 	 * @memberof Animation:EasingFunctions
-	 */
+	 **/
 	easeInCubic : t => t*t*t,
 	/**
 	 * Cubic, decelerating to zero speed.
 	 *
 	 * @type {TypeDef_EasingFunction}
 	 * @memberof Animation:EasingFunctions
-	 */
+	 **/
 	easeOutCubic : t => (--t)*t*t+1,
 	/**
 	 * Cubic, accelerating until halfway, then decelerating.
 	 *
 	 * @type {TypeDef_EasingFunction}
 	 * @memberof Animation:EasingFunctions
-	 */
+	 **/
 	easeInOutCubic : t => t<.5 ? 4*t*t*t : (t-1)*(2*t-2)*(2*t-2)+1,
 	/**
 	 * Quartic, accelerating from zero speed.
 	 *
 	 * @type {TypeDef_EasingFunction}
 	 * @memberof Animation:EasingFunctions
-	 */
+	 **/
 	easeInQuart : t => t*t*t*t,
 	/**
 	 * Quartic, decelerating to zero speed.
 	 *
 	 * @type {TypeDef_EasingFunction}
 	 * @memberof Animation:EasingFunctions
-	 */
+	 **/
 	easeOutQuart : t => 1-(--t)*t*t*t,
 	/**
 	 * Quartic, accelerating until halfway, then decelerating.
 	 *
 	 * @type {TypeDef_EasingFunction}
 	 * @memberof Animation:EasingFunctions
-	 */
+	 **/
 	easeInOutQuart : t => t<.5 ? 8*t*t*t*t : 1-8*(--t)*t*t*t,
 	/**
 	 * Quintic, accelerating from zero speed.
 	 *
 	 * @type {TypeDef_EasingFunction}
 	 * @memberof Animation:EasingFunctions
-	 */
+	 **/
 	easeInQuint : t => t*t*t*t*t,
 	/**
 	 * Quintic, decelerating to zero speed.
 	 *
 	 * @type {TypeDef_EasingFunction}
 	 * @memberof Animation:EasingFunctions
-	 */
+	 **/
 	easeOutQuint : t => 1+(--t)*t*t*t*t,
 	/**
 	 * Quintic, accelerating until halfway, then decelerating.
 	 *
 	 * @type {TypeDef_EasingFunction}
 	 * @memberof Animation:EasingFunctions
-	 */
+	 **/
 	easeInOutQuint : t => t<.5 ? 16*t*t*t*t*t : 1+16*(--t)*t*t*t*t,
 };
 
@@ -283,7 +321,7 @@ export const EasingFunctions = {
 
 /**
  * @namespace Animation:transition
- */
+ **/
 
 /**
  * The classes a transition removes from and adds to an element.
@@ -296,7 +334,7 @@ export const EasingFunctions = {
  *   strings
  *
  * @memberof Animation
- */
+ **/
 
 /**
  * Applies class and style changes to an element and waits for the CSS transitions they start: the returned Deferred
@@ -355,7 +393,7 @@ export const EasingFunctions = {
  * ;
  * transition(card, {remove : 'is-open'});
  * // logs "interrupted", since the second call interrupts the first
- */
+ **/
 export function transition(element, classChanges=null, styleChanges=null, rejectOnInterruption=false){
 	const __methodName__ = 'transition';
 

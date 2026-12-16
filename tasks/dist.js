@@ -30,7 +30,8 @@ import {
 
 //###[ CONSTANTS ]######################################################################################################
 
-// comments marked for keeping survive minification, such as the module banners in source/ (`/*! Module Strings */`)
+// comments marked for keeping (`/*!`, `@preserve`, `@license`) survive minification; file banners in the intro format
+// (`/** ~NAME~ … @file **/`) are doc blocks and do not, the package's banner stands in for them in dist/
 const PRESERVED_COMMENTS = /^\**!|@preserve|@license|@cc_on/i;
 
 

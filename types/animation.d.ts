@@ -1,22 +1,25 @@
 // generated from source/animation.js by `make build`, edit the doc blocks there, never this file
-/*!
- * Module Animation
- */
-import { Deferred } from './basic.js';
-export type TypeDef_EasingFunction = (t: number) => number;
 /**
- * @namespace Animation:EasingFunctions
- */
+ * ~ANIMATION~
+ *
+ * Easing curves for scripted animations, and CSS transitions that tell when they are done.
+ *
+ * @file
+ **/
+import { Deferred } from './basic.js';
 /**
  * An easing: maps the progress of an animation in time to the progress of the animated value, both running from 0 at
  * the start to 1 at the end.
  *
- * @callback TypeDef_EasingFunction
  * @param {number} t - the animation's progress in time, from 0 to 1
  * @returns {number} the animated value's progress, 0 for a t of 0 and 1 for a t of 1
  *
  * @memberof Animation
- */
+ **/
+export type TypeDef_EasingFunction = (t: number) => number;
+/**
+ * @namespace Animation:EasingFunctions
+ **/
 /**
  * The basic easings for scripted animations: linear, and the polynomial ones of degree two to five (quad, cubic,
  * quart, quint), each accelerating from zero speed ("in"), decelerating to zero speed ("out"), or accelerating until
@@ -36,100 +39,111 @@ export type TypeDef_EasingFunction = (t: number) => number;
  *
  * // functions taking an easing by name, such as scrollTo, accept the keys
  * scrollTo(window, 1000, 0, 'easeInOutQuint');
- */
+ **/
 export declare const EasingFunctions: {
     /**
      * Constant speed, no easing.
      *
      * @type {TypeDef_EasingFunction}
      * @memberof Animation:EasingFunctions
-     */
+     **/
     linear: TypeDef_EasingFunction;
     /**
      * Quadratic, accelerating from zero speed.
      *
      * @type {TypeDef_EasingFunction}
      * @memberof Animation:EasingFunctions
-     */
+     **/
     easeInQuad: TypeDef_EasingFunction;
     /**
      * Quadratic, decelerating to zero speed.
      *
      * @type {TypeDef_EasingFunction}
      * @memberof Animation:EasingFunctions
-     */
+     **/
     easeOutQuad: TypeDef_EasingFunction;
     /**
      * Quadratic, accelerating until halfway, then decelerating.
      *
      * @type {TypeDef_EasingFunction}
      * @memberof Animation:EasingFunctions
-     */
+     **/
     easeInOutQuad: TypeDef_EasingFunction;
     /**
      * Cubic, accelerating from zero speed.
      *
      * @type {TypeDef_EasingFunction}
      * @memberof Animation:EasingFunctions
-     */
+     **/
     easeInCubic: TypeDef_EasingFunction;
     /**
      * Cubic, decelerating to zero speed.
      *
      * @type {TypeDef_EasingFunction}
      * @memberof Animation:EasingFunctions
-     */
+     **/
     easeOutCubic: TypeDef_EasingFunction;
     /**
      * Cubic, accelerating until halfway, then decelerating.
      *
      * @type {TypeDef_EasingFunction}
      * @memberof Animation:EasingFunctions
-     */
+     **/
     easeInOutCubic: TypeDef_EasingFunction;
     /**
      * Quartic, accelerating from zero speed.
      *
      * @type {TypeDef_EasingFunction}
      * @memberof Animation:EasingFunctions
-     */
+     **/
     easeInQuart: TypeDef_EasingFunction;
     /**
      * Quartic, decelerating to zero speed.
      *
      * @type {TypeDef_EasingFunction}
      * @memberof Animation:EasingFunctions
-     */
+     **/
     easeOutQuart: TypeDef_EasingFunction;
     /**
      * Quartic, accelerating until halfway, then decelerating.
      *
      * @type {TypeDef_EasingFunction}
      * @memberof Animation:EasingFunctions
-     */
+     **/
     easeInOutQuart: TypeDef_EasingFunction;
     /**
      * Quintic, accelerating from zero speed.
      *
      * @type {TypeDef_EasingFunction}
      * @memberof Animation:EasingFunctions
-     */
+     **/
     easeInQuint: TypeDef_EasingFunction;
     /**
      * Quintic, decelerating to zero speed.
      *
      * @type {TypeDef_EasingFunction}
      * @memberof Animation:EasingFunctions
-     */
+     **/
     easeOutQuint: TypeDef_EasingFunction;
     /**
      * Quintic, accelerating until halfway, then decelerating.
      *
      * @type {TypeDef_EasingFunction}
      * @memberof Animation:EasingFunctions
-     */
+     **/
     easeInOutQuint: TypeDef_EasingFunction;
 };
+/**
+ * The classes a transition removes from and adds to an element.
+ *
+ *
+ * @property {?(string|Array.<string>)} [add] - class names to add, separated by whitespace, or an array of such
+ *   strings
+ * @property {?(string|Array.<string>)} [remove] - class names to remove, separated by whitespace, or an array of such
+ *   strings
+ *
+ * @memberof Animation
+ **/
 export type TypeDef_ClassChanges = {
     /**
      * - class names to add, separated by whitespace, or an array of such
@@ -144,19 +158,7 @@ export type TypeDef_ClassChanges = {
 };
 /**
  * @namespace Animation:transition
- */
-/**
- * The classes a transition removes from and adds to an element.
- *
- * @typedef {Object} TypeDef_ClassChanges
- *
- * @property {?(string|Array.<string>)} [add] - class names to add, separated by whitespace, or an array of such
- *   strings
- * @property {?(string|Array.<string>)} [remove] - class names to remove, separated by whitespace, or an array of such
- *   strings
- *
- * @memberof Animation
- */
+ **/
 /**
  * Applies class and style changes to an element and waits for the CSS transitions they start: the returned Deferred
  * resolves with the element once the last of them has ended.
@@ -214,6 +216,6 @@ export type TypeDef_ClassChanges = {
  * ;
  * transition(card, {remove : 'is-open'});
  * // logs "interrupted", since the second call interrupts the first
- */
+ **/
 export declare function transition(element: HTMLElement | SVGElement, classChanges?: TypeDef_ClassChanges | null, styleChanges?: Record<string, string | number> | null, rejectOnInterruption?: boolean): Deferred<HTMLElement | SVGElement>;
 //# sourceMappingURL=animation.d.ts.map

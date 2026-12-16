@@ -15,7 +15,7 @@
 		"excludePattern": "(^|\\/|\\\\)_"
 	},
 	"sourceType" : "module",
-	"plugins": ["plugins/markdown"],
+	"plugins": ["jsdoc-plugins/file-intro", "plugins/markdown"],
 	"markdown": {
 		"excludeTags": ["author", "param", "property", "returns", "see", "throws"]
 	},

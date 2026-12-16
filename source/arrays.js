@@ -1,10 +1,16 @@
-/*!
- * Module Arrays
- */
+/**
+ * ~ARRAYS~
+ *
+ * Removing elements from arrays and generating ranges, always as new arrays, never touching the ones passed in.
+ *
+ * @file
+ **/
+
+
 
 /**
  * @namespace Arrays
- */
+ **/
 
 const MODULE_NAME = 'Arrays';
 
@@ -20,8 +26,74 @@ import {
 	isMap,
 	isSet,
 	isPlainObject,
+	isNullish,
 	orDefault,
+	round,
 } from './basic.js';
+
+
+
+//###[ HELPERS ]########################################################################################################
+
+/**
+ * Compares two values as SameValueZero, the comparison of `includes`: by identity, except that NaN matches NaN.
+ *
+ * @param {*} value - the value to compare
+ * @param {*} otherValue - the value to compare it with
+ * @returns {boolean} true if both are the same value
+ * @private
+ **/
+function isSameValueZero(value, otherValue){
+	return (value === otherValue) || (Number.isNaN(value) && Number.isNaN(otherValue));
+}
+
+
+
+/**
+ * Lists the values removeFrom removes one by one for a collection: an array's items, the values of a plain
+ * object, a Set or a Map. Anything else is no collection here and removed by identity as a whole.
+ *
+ * @param {*} value - the value removeFrom got as "from"
+ * @returns {?Array<*>} the values to remove, null if the value is no collection
+ * @private
+ **/
+function getCollectionValues(value){
+	if( isArray(value) ) return value;
+	if( isPlainObject(value) ) return Object.values(value);
+	if( isSet(value) || isMap(value) ) return Array.from(value.values());
+
+	return null;
+}
+
+
+
+/**
+ * Tells whether removeFrom removes an item for a value: a string matches the item's string representation,
+ * anything else matches by identity.
+ *
+ * @param {*} item - the element of the target array
+ * @param {*} value - the value to remove
+ * @returns {boolean} true if the item is to be removed
+ * @private
+ **/
+function matchesRemovalValue(item, value){
+	return isString(value) ? (String(item) === value) : isSameValueZero(item, value);
+}
+
+
+
+/**
+ * Counts the decimal places a number is written with, also in exponential notation (1.5e-7 has eight).
+ *
+ * @param {number} number - the number to count the decimal places of
+ * @returns {number} the decimal places, 0 for whole numbers
+ * @private
+ **/
+function countDecimals(number){
+	const [mantissa, exponent='0'] = `${number}`.split('e');
+
+	return Math.max((mantissa.split('.')[1] ?? '').length - Number(exponent), 0);
+}
 
 
 
@@ -29,206 +101,207 @@ import {
 
 /**
  * @namespace Arrays:removeFrom
- */
+ **/
 
 /**
- * Removes Elements from an Array.
+ * Removes elements from an array, by index, by index range or by value, and returns a new array.
+ * The original stays as it is.
  *
- * Does not modify the original.
+ * **By index:** a number as `from` removes the element at that index, together with `to` all elements from `from`
+ * up to and including `to`. Negative indices count from the back, -1 being the last element. `from` must not come
+ * after `to` if both count from the same end (-1 and -3 throw); with mixed signs, ends that cross on a short array
+ * remove nothing. Indices past either end are cut off, as `slice` does, so an index past the end removes nothing.
+ * Fractional indices are truncated.
  *
- * This function supports multiple parameter overrides, the most simple one being numerical "from" and "to",
- * to remove an index-based part of the array. "from" and "to" are inclusive in that case.
- * If you only provide "from", that exact index is removed.
+ * **By value:** a string removes every element whose string representation equals it (objects provide one through
+ * [toString](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/toString)).
+ * Any other value removes every element identical to it, compared as `includes` does, so NaN matches NaN.
  *
- * Keep in mind that "from" has to reference an element physically before "to", since we slice from left to right.
- * For example, [1, 2, 3, 4].
- * Here "from=-1" and "to=-3" are illegal since "from" references a later element than "to".
- * If we use "from=2" and "to=-1", "from" is numerically bigger but references an earlier element than -1
- * (which is the last element), which is totally okay.
+ * **By several values:** an array, a Set, a Map or a plain object as `from` removes each of its values (for a Map
+ * and a plain object their values, not their keys), each one as described above. This is how to remove numbers by
+ * value: `[3]` instead of `3`. To remove such a collection itself by identity, set `to` to true or put the
+ * collection into an array. An empty collection removes nothing. Other iterables, such as a NodeList, are values
+ * like any other and removed by identity.
  *
- * Apart from those basic index-cases, "from" can almost be any value to search for in the array.
- *
- * If you provide a string for "from" everything matching that string with its string representation will be removed
- * (you can provide stringification for objects via the toString method, see:
- * https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/toString).
- *
- * Everything else (except collections) provided for "from" will determine the element(s)
- * to remove by identity (===).
- *
- * If you want to remove several elements at once, you may provide an iterable collection as "from".
- * This also makes it possible to actually remove numbers from an array by identity:
- * define the number(s) as an array to signal that these are no indices.
- * If you need to remove a collection from the array by reference, either put the collection in an array or set
- * "to" to true, to force the collection being treated as a reference.
- *
- * Iterable collections, usable in "from" in the sense of this method, are:
- * - PlainObject (using the values as the list)
- * - Array
- * - Set
- * - Map (using the values as the list)
- * To remove these by reference from target, instead of iterating them, set "to" to true.
- *
- * @param {Array} target - the array to remove elements from
- * @param {number|string|Object.<string,*>|Array|Set|Map|*} from - numerical index to start removing from
- *   (can also be negative to start counting from back), a string to identify elements to remove by their string
- *   representation or any other value identifying elements to remove by identity, if this is an iterable
- *   collection, the collection is iterated instead of being treated as a reference, enforce treatment as
- *   a reference, by setting "to" to true
- * @param {?number|boolean} [to=null] - index to end removing (can also be negative to start counting from back),
- *   if true, "from" defines a given iterable collection to be removed by reference, instead of removing the
- *   contained values, with this you can remove an array from an array for example
- * @returns {Array} new array without index/range/matches
- * @throws {Error} if target is not an array‚
+ * @template T
+ * @param {Array<T>} target - the array to remove elements from
+ * @param {number|string|Array<*>|Set<*>|Map<*,*>|Object<string,*>|*} from - an index (negative counts from the
+ *   back), a string to match the elements' string representations, a collection of values to remove each, or any
+ *   other value to remove by identity
+ * @param {?number|boolean} [to=null] - with an index as `from`, the last index to remove (negative counts from the
+ *   back), nullish or false to remove the element at `from` alone; true removes `from` by identity, even a number
+ *   or a collection
+ * @returns {Array<T>} a new array without the removed elements
+ * @throws {Error} if target is not an array
+ * @throws {Error} if an index is not finite (NaN or Infinity)
+ * @throws {Error} if `from` comes after `to`, both counting from the same end
  *
  * @memberof Arrays:removeFrom
  * @alias removeFrom
  * @example
- * removeFrom([1, 2, 3, 4, 5], 0, 2);
- * //=> [4, 5]
+ * removeFrom(['apple', 'banana', 'cherry', 'date'], 1, 2);
+ * //=> ['apple', 'date']
  *
- * removeFrom([1, 2, 3, 4, 5], -3, -1);
+ * removeFrom(['apple', 'banana', 'cherry', 'date'], -2, -1);
+ * //=> ['apple', 'banana']
+ *
+ * removeFrom(['apple', 'banana', 'cherry'], 5);
+ * //=> ['apple', 'banana', 'cherry']
+ *
+ * removeFrom(['apple', 'banana', 'cherry'], -1, -2);
+ * //=> throws Error('Arrays:removeFrom | "from" must not come after "to"')
+ *
+ * removeFrom([404, '404', {toString(){ return '404'; }}, 200], '404');
+ * //=> [200]
+ *
+ * removeFrom([3, 1, 3, 2], [3]);
  * //=> [1, 2]
  *
- * removeFrom([{a : 'b', toString(){ return 'b'; }}, 'b', b, 1], 'b');
- * //=> [b, 1]
- *
- * removeFrom([{a : 'b', toString(){ return 'b'; }}, 'b', b, 1], b);
- * //=> [{a : 'b', toString(){ return 'b'; }}, 'b', 1]
- *
- * removeFrom([true, true, false, true, true], true)
- * //=> [false]
- *
- * removeFrom([{a : 'b', toString(){ return 'b'; }}, 'b', b, 1, 2], ['b', b, 2]);
+ * removeFrom([NaN, 0, 1], new Set([NaN, 0]));
  * //=> [1]
- */
+ *
+ * const selected = ['red', 'blue'];
+ * removeFrom([selected, 'red', 'blue'], selected, true);
+ * //=> ['red', 'blue']
+ **/
 export function removeFrom(target, from, to=null){
 	const __methodName__ = 'removeFrom';
 
 	assert(isArray(target), `${MODULE_NAME}:${__methodName__} | target is no array`);
 
 	if( isNumber(from) && (to !== true) ){
-		from = parseInt(`${from}`, 10);
-		to = orDefault(to, null, 'int');
+		to = (isNullish(to) || (to === false)) ? from : to;
 
-		target = target.slice(0);
-		const rest = target.slice((to || from) + 1 || target.length);
-		target.length = (from < 0) ? (target.length + from) : from;
+		assert(
+			Number.isFinite(from) && Number.isFinite(to),
+			`${MODULE_NAME}:${__methodName__} | indices must be finite numbers`
+		);
 
-		return target.concat(rest);
-	} else if( isString(from) ){
-		return target.reduce((reducedArray, item) => {
-			if( `${item}` !== from ){
-				reducedArray.push(item);
-			}
-			return reducedArray;
-		}, []);
-	} else {
-		let fromList;
-		if( isPlainObject(from) ){
-			fromList = Object.values(from);
-		} else if( isMap(from) ){
-			fromList = Array.from(from.values());
-		} else if( isSet(from) ){
-			fromList = Array.from(from.values());
-		} else {
-			fromList = Array.from(from);
-		}
+		from = Math.trunc(from);
+		to = Math.trunc(to);
 
-		if( (fromList.length > 0) && (to !== true) ){
-			return fromList.reduce((reducedArray, item) => {
-				reducedArray = removeFrom(reducedArray, item, true);
-				return reducedArray;
-			}, [...target]);
-		} else {
-			return target.reduce((reducedArray, item) => {
-				if( item !== from ){
-					reducedArray.push(item);
-				}
-				return reducedArray;
-			}, []);
-		}
+		assert(
+			((from < 0) !== (to < 0)) || (from <= to),
+			`${MODULE_NAME}:${__methodName__} | "from" must not come after "to"`
+		);
+
+		const
+			start = Math.max((from < 0) ? (target.length + from) : from, 0),
+			end = Math.min((to < 0) ? (target.length + to) : to, target.length - 1)
+		;
+
+		// concat and slice keep holes of sparse arrays, as filter in the other cases skips them
+		return (start > end) ? target.slice() : target.slice(0, start).concat(target.slice(end + 1));
 	}
+
+	if( isString(from) ) return target.filter(item => !matchesRemovalValue(item, from));
+
+	const values = (to === true) ? null : getCollectionValues(from);
+
+	return isNullish(values)
+		? target.filter(item => !isSameValueZero(item, from))
+		: target.filter(item => !values.some(value => matchesRemovalValue(item, value)))
+	;
 }
 
 
 
 /**
  * @namespace Arrays:generateRange
- */
+ **/
 
 /**
- * Generates a numerical or a character range.
+ * Generates a range of numbers or characters, from `from` to `to` in steps of `step`.
  *
- * Define a "from" and a "to" value and let the function fill the rest automatically, returning
- * an array with a complete list.
+ * Two numbers give numbers. A string stands for its first character and makes the range one of characters; a number
+ * next to a string is read as a character code (97 is "a"). The range runs backwards if `to` is smaller than `from`.
+ * If the steps do not hit `to` exactly, the range ends at the last value before it.
  *
- * "from" and "to" can be numbers or strings. The first character of the string will be used.
- * If you use strings and numbers mixed, the numbers will be interpreted as character codes.
+ * Numbers are rounded to the decimal places of `from` and `step`, so steps of 0.1 give 0.3, not the float sum
+ * 0.30000000000000004. Characters are whole code points, so an emoji counts as one; fractional character codes are
+ * truncated.
  *
- * "from" and "to" do not have to be in ascending order and can also be in reverse.
- *
- * Add a "step" to define the value frequency.
- *
- * @param {number|string} from - the start of the range, may also be negative,
- *   if larger than "to", the range is created in reverse,
- *   as a string, this can be a single character
- * @param {number|string} to - the end of the range, may also be negative,
- *   if smaller than "from", the range is created in reverse,
- *   as a string, this can be a single character
- * @param {?number} [step=1] - the (positive) step length in the range to use between individual range values,
- *   if the step length does not hit "to" exactly, the range will end at the last possible value before "to"
- * @returns {Array.<number>|Array.<string>} new array with generated range
- * @throws {Error} if "from" or "to" are empty strings
+ * @param {number|string} from - the first value of the range, a number or a string whose first character is used
+ * @param {number|string} to - the value to end at, a number or a string whose first character is used
+ * @param {?number} [step=1] - the positive distance between two values, also for ranges running backwards
+ * @returns {Array<number>|Array<string>} the range: numbers if `from` and `to` are both numbers, characters otherwise
+ * @throws {Error} if `from` or `to` is neither a finite number nor a non-empty string
+ * @throws {Error} if a number read as a character code is no valid code point
+ * @throws {Error} if `step` is no positive finite number
  *
  * @memberof Arrays:generateRange
  * @alias generateRange
  * @example
- * generateRange(0, 10, 2)
+ * generateRange(0, 10, 2);
  * //=> [0, 2, 4, 6, 8, 10]
  *
- * generateRange(5, -5, 3.5)
+ * generateRange(5, -5, 3.5);
  * //=> [5, 1.5, -2]
  *
- * generateRange('a', 'g', 3)
+ * generateRange(0, 0.5, 0.1);
+ * //=> [0, 0.1, 0.2, 0.3, 0.4, 0.5]
+ *
+ * generateRange('a', 'g', 3);
  * //=> ['a', 'd', 'g']
- */
+ *
+ * generateRange('Z', 88);
+ * //=> ['Z', 'Y', 'X']
+ *
+ * generateRange('🌑', '🌕');
+ * //=> ['🌑', '🌒', '🌓', '🌔', '🌕']
+ *
+ * generateRange(1, 10, 0);
+ * //=> throws Error('Arrays:generateRange | "step" must be a positive finite number')
+ **/
 export function generateRange(from, to, step=1){
-	const
-		__methodName__ = 'generateRange',
-		cannotBeEmptyMessage = 'cannot be empty'
-	;
-
-	const generateChars = !isNumber(from) || !isNumber(to);
-	if( generateChars ){
-		if( !isNumber(from) ){
-			from = `${from}`;
-			assert((from.length > 0), `${MODULE_NAME}:${__methodName__} | "from" ${cannotBeEmptyMessage}`);
-			from = from.charCodeAt(0);
-		}
-
-		if( !isNumber(to) ){
-			to = `${to}`;
-			assert((to.length > 0), `${MODULE_NAME}:${__methodName__} | "to" ${cannotBeEmptyMessage}`);
-			to = to.charCodeAt(0);
-		}
-	}
+	const __methodName__ = 'generateRange';
 
 	step = orDefault(step, 1, 'float');
 
+	assert(
+		Number.isFinite(step) && (step > 0),
+		`${MODULE_NAME}:${__methodName__} | "step" must be a positive finite number`
+	);
+
+	const generatesCharacters = !isNumber(from) || !isNumber(to);
+
+	// a number as it is, a string as the code point of its first character
+	const toRangeValue = (value, name) => {
+		if( isNumber(value) ){
+			assert(Number.isFinite(value), `${MODULE_NAME}:${__methodName__} | "${name}" must be finite`);
+			assert(
+				!generatesCharacters || ((value >= 0) && (value <= 0x10FFFF)),
+				`${MODULE_NAME}:${__methodName__} | "${name}" is no valid character code`
+			);
+
+			return value;
+		}
+
+		assert(
+			isString(value) && (value !== ''),
+			`${MODULE_NAME}:${__methodName__} | "${name}" must be a number or a non-empty string`
+		);
+
+		return value.codePointAt(0);
+	};
+
+	from = toRangeValue(from, 'from');
+	to = toRangeValue(to, 'to');
+
 	const
-		factor = ((to - from) < 0) ? -1 : 1,
+		direction = (to < from) ? -1 : 1,
+		stepCount = Math.abs(to - from) / step,
+		// a relative tolerance, since float division comes out just below a whole count, as 0.3 / 0.1 does
+		valueCount = Math.floor(stepCount * (1 + 1e-12)) + 1,
+		decimals = Math.max(countDecimals(from), countDecimals(step)),
 		range = []
 	;
 
-	let
-		diff = Math.abs(to - from),
-		current = from
-	;
+	for( let i = 0; i < valueCount; i++ ){
+		// computing each value from the start, since summing up steps adds up float errors
+		const value = from + (i * step * direction);
 
-	while( diff >= 0 ){
-		range.push(generateChars ? String.fromCharCode(current) : current);
-		current += step * factor;
-		diff -= step;
+		range.push(generatesCharacters ? String.fromCodePoint(Math.trunc(value)) : round(value, decimals));
 	}
 
 	return range;

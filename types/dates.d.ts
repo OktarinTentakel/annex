@@ -65,7 +65,27 @@
  * //=> '2023-12-12T02:00:00'
  */
 export declare function format(date: Date, definition?: ("full" | null) | "long" | "medium" | "short" | "none" | string, locale?: string | Array<string>, type?: "datetime" | "date" | "time", options?: DateTimeFormatOptions | null): string;
+/**
+ * Returns the value of a date-like object as an ISO string.
+ *
+ * @returns {string} the value as an ISO string
+ *
+ * @memberof Dates
+ */
 export type TypeDef_DateLikeIsoStringGetter = () => string;
+/**
+ *
+ * @property {TypeDef_DateLikeIsoStringGetter} [toISOString] - Returns the value as an ISO string (one version has to be
+ *   implemented).
+ * @property {TypeDef_DateLikeIsoStringGetter} [toIsoString] - Returns the value as an ISO string (one version has to be
+ *   implemented).
+ * @property {TypeDef_DateLikeIsoStringGetter} [getISOString] - Returns the value as an ISO string (one version has to
+ *   be implemented).
+ * @property {TypeDef_DateLikeIsoStringGetter} [getIsoString] - Returns the value as an ISO string (one version has to
+ *   be implemented).
+ *
+ * @memberof Dates
+ */
 export type TypeDef_DateLike = {
     /**
      * - Returns the value as an ISO string (one version has to be
@@ -88,6 +108,18 @@ export type TypeDef_DateLike = {
      */
     getIsoString?: TypeDef_DateLikeIsoStringGetter;
 };
+/**
+ *
+ * @property {?number} [years=null] - negative or positive integer defining the offset from the current date in years
+ * @property {?number} [months=null] - negative or positive integer defining the offset from the current date in months
+ * @property {?number} [days=null] - negative or positive integer defining the offset from the current date in days
+ * @property {?number} [hours=null] - negative or positive integer defining the offset from the current date in hours
+ * @property {?number} [minutes=null] - negative or positive integer defining the offset from the current date in minutes
+ * @property {?number} [seconds=null] - negative or positive integer defining the offset from the current date in seconds
+ * @property {?number} [milliseconds=null] - negative or positive integer defining the offset from the current date in milliseconds
+ *
+ * @memberof Dates
+ */
 export type TypeDef_TimeOffset = {
     /**
      * - negative or positive integer defining the offset from the current date in years
@@ -118,6 +150,16 @@ export type TypeDef_TimeOffset = {
      */
     milliseconds?: number | null;
 };
+/**
+ *
+ * @property {?number} [days=null] - negative or positive integer defining the offset from the current date in days
+ * @property {?number} [hours=null] - negative or positive integer defining the offset from the current date in hours
+ * @property {?number} [minutes=null] - negative or positive integer defining the offset from the current date in minutes
+ * @property {?number} [seconds=null] - negative or positive integer defining the offset from the current date in seconds
+ * @property {?number} [milliseconds=null] - negative or positive integer defining the offset from the current date in milliseconds
+ *
+ * @memberof Dates
+ */
 export type TypeDef_TimeDelta = {
     /**
      * - negative or positive integer defining the offset from the current date in days
@@ -143,52 +185,6 @@ export type TypeDef_TimeDelta = {
 /**
  * @namespace Dates:SaneDate
  **/
-/**
- * Returns the value of a date-like object as an ISO string.
- *
- * @callback TypeDef_DateLikeIsoStringGetter
- * @returns {string} the value as an ISO string
- *
- * @memberof Dates
- */
-/**
- * @typedef {Object} TypeDef_DateLike
- *
- * @property {TypeDef_DateLikeIsoStringGetter} [toISOString] - Returns the value as an ISO string (one version has to be
- *   implemented).
- * @property {TypeDef_DateLikeIsoStringGetter} [toIsoString] - Returns the value as an ISO string (one version has to be
- *   implemented).
- * @property {TypeDef_DateLikeIsoStringGetter} [getISOString] - Returns the value as an ISO string (one version has to
- *   be implemented).
- * @property {TypeDef_DateLikeIsoStringGetter} [getIsoString] - Returns the value as an ISO string (one version has to
- *   be implemented).
- *
- * @memberof Dates
- */
-/**
- * @typedef {Object} TypeDef_TimeOffset
- *
- * @property {?number} [years=null] - negative or positive integer defining the offset from the current date in years
- * @property {?number} [months=null] - negative or positive integer defining the offset from the current date in months
- * @property {?number} [days=null] - negative or positive integer defining the offset from the current date in days
- * @property {?number} [hours=null] - negative or positive integer defining the offset from the current date in hours
- * @property {?number} [minutes=null] - negative or positive integer defining the offset from the current date in minutes
- * @property {?number} [seconds=null] - negative or positive integer defining the offset from the current date in seconds
- * @property {?number} [milliseconds=null] - negative or positive integer defining the offset from the current date in milliseconds
- *
- * @memberof Dates
- */
-/**
- * @typedef {Object} TypeDef_TimeDelta
- *
- * @property {?number} [days=null] - negative or positive integer defining the offset from the current date in days
- * @property {?number} [hours=null] - negative or positive integer defining the offset from the current date in hours
- * @property {?number} [minutes=null] - negative or positive integer defining the offset from the current date in minutes
- * @property {?number} [seconds=null] - negative or positive integer defining the offset from the current date in seconds
- * @property {?number} [milliseconds=null] - negative or positive integer defining the offset from the current date in milliseconds
- *
- * @memberof Dates
- */
 /**
  * SaneDate is a reimplementation of JavaScript date objects, trying to iron out all the small fails
  * which make you want to pull your hair while keeping the cool stuff in a streamlined manner.

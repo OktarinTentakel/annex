@@ -12,6 +12,11 @@
  * MODULES_WITH_BROKEN_DECLARATIONS. That list holds the modules whose doc blocks still await their rework; a listed
  * module whose declaration compiles fails the build as well, so the list only shrinks.
  *
+ * TypeScript 7.0 writes the types of `@typedef` and `@callback` blocks as bare `export type` lines and leaves their
+ * doc blocks apart, so IDEs show the type without its description. Each such block is moved onto its type, along
+ * with its lines in the declaration map. A type that already has a doc block of its own is left as it is, so nothing
+ * doubles once TypeScript attaches the blocks itself; the build then reports none moved and the step can go.
+ *
  * @file
  **/
 
@@ -51,6 +56,10 @@ const
 	],
 	// a line of TypeScript's output naming an error in a declaration, e.g. `types/dates.d.ts(66,202): error TS2304: …`
 	DECLARATION_ERROR = /^types\/(?<moduleName>[^/]+)\.d\.ts\(\d+,\d+\): error /gm,
+	// the line of a doc block naming the type it defines, e.g. ` * @typedef {Object} TypeDef_CookieOptions`; dropped
+	// when the block moves onto that type, since the type's own line names it then
+	TYPEDEF_TAG = /^\s*\*\s*@(?:typedef|callback)\s+(?:\{.*\}\s+)?(?<typeName>[\w$]+)\s*$/,
+	BASE64_DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',
 	MODULES_WITH_BROKEN_DECLARATIONS = [
 		'context.js',
 		'css.js',
@@ -99,6 +108,147 @@ async function checkDeclarations(declarationNames){
 
 
 
+// A source map's mappings as absolute values: per generated line its segments, each segment
+// [column, source, source line, source column, name?]. The encoded form stores every value but the column as the
+// difference to the previous segment across lines, so lines can only be reordered in this decoded form.
+function decodeMappings(mappings){
+	const values = [0, 0, 0, 0, 0];
+
+	return mappings.split(';').map(line => {
+		values[0] = 0;
+
+		return line.split(',').filter(segment => segment !== '').map(segment => {
+			const deltas = [];
+			let value = 0, shift = 0;
+
+			for( const digit of segment ){
+				const bits = BASE64_DIGITS.indexOf(digit);
+				value += (bits & 31) << shift;
+
+				if( bits & 32 ){
+					shift += 5;
+				} else {
+					deltas.push((value & 1) ? -(value >>> 1) : (value >>> 1));
+					value = 0;
+					shift = 0;
+				}
+			}
+
+			return deltas.map((delta, index) => (values[index] += delta));
+		});
+	});
+}
+
+
+
+function encodeMappings(lines){
+	const values = [0, 0, 0, 0, 0];
+
+	const encodeValue = number => {
+		let value = (number < 0) ? ((-number << 1) | 1) : (number << 1), digits = '';
+
+		do {
+			const bits = value & 31;
+			value >>>= 5;
+			digits += BASE64_DIGITS[bits | ((value > 0) ? 32 : 0)];
+		} while( value > 0 );
+
+		return digits;
+	};
+
+	return lines.map(segments => {
+		values[0] = 0;
+
+		return segments.map(segment => segment.map((value, index) => {
+			const delta = value - values[index];
+			values[index] = value;
+			return encodeValue(delta);
+		}).join('')).join(',');
+	}).join(';');
+}
+
+
+
+// whether the type on the line has a doc block of its own, from TypeScript or an earlier move; a file banner or a
+// namespace block directly above belongs to something else
+function hasOwnDocBlock(lines, typeLine){
+	if( (typeLine === 0) || !lines[typeLine - 1].trim().endsWith('*/') ) return false;
+
+	const start = lines.findLastIndex((line, index) => (index < typeLine) && line.trim().startsWith('/*'));
+	const block = lines.slice(start, typeLine).join('\n');
+
+	return !/@file\b|@namespace\b/.test(block);
+}
+
+
+
+// the next doc block of a typedef or callback that does not stand on its type, with the type's line; null if none
+function findDetachedTypedefBlock(lines){
+	for( let start = 0; start < lines.length; start++ ){
+		if( lines[start].trim() !== '/**' ) continue;
+
+		const end = lines.findIndex((line, index) => (index > start) && line.trim().endsWith('*/'));
+		const typeName = lines.slice(start, end).map(line => TYPEDEF_TAG.exec(line)?.groups.typeName).find(Boolean);
+		const typeLine = typeName
+			? lines.findIndex(line => new RegExp(`^export type ${typeName}\\b`).test(line))
+			: -1
+		;
+
+		if( (typeLine >= 0) && !hasOwnDocBlock(lines, typeLine) ){
+			return {start, end, typeLine};
+		}
+
+		start = end;
+	}
+
+	return null;
+}
+
+
+
+// moves each detached typedef or callback block onto its type, in the declaration and its map, returning the count
+function attachTypedefDocs(moduleName){
+	const
+		declarationPath = path.join(TYPES_DIR, toDeclarationName(moduleName)),
+		mapPath = `${declarationPath}.map`,
+		map = JSON.parse(fs.readFileSync(mapPath, 'utf8'))
+	;
+
+	let
+		lines = fs.readFileSync(declarationPath, 'utf8').split('\n'),
+		mappedLines = decodeMappings(map.mappings),
+		movedCount = 0,
+		block
+	;
+
+	// the map leaves out trailing lines without mappings
+	mappedLines = lines.map((line, index) => mappedLines[index] ?? []);
+
+	const moveLines = (entries, {start, end, typeLine}) => {
+		const moved = entries.slice(start, end + 1).filter((entry, index) => !TYPEDEF_TAG.test(lines[start + index]));
+
+		return (typeLine < start)
+			? [...entries.slice(0, typeLine), ...moved, ...entries.slice(typeLine, start), ...entries.slice(end + 1)]
+			: [...entries.slice(0, start), ...entries.slice(end + 1, typeLine), ...moved, ...entries.slice(typeLine)]
+		;
+	};
+
+	while( (block = findDetachedTypedefBlock(lines)) !== null ){
+		mappedLines = moveLines(mappedLines, block);
+		lines = moveLines(lines, block);
+		movedCount++;
+	}
+
+	if( movedCount > 0 ){
+		fs.writeFileSync(declarationPath, lines.join('\n'));
+		fs.writeFileSync(mapPath, JSON.stringify({...map, mappings : encodeMappings(mappedLines).replace(/;+$/, '')}));
+	}
+
+	return movedCount;
+}
+
+
+
 // The line goes on top, so the declaration map (`.d.ts.map`, which lets "go to declaration" in editors land in
 // source/) is shifted by that line too: its mappings separate the declaration's lines by `;`, so one more in front.
 function markAsGenerated(moduleName){
@@ -125,9 +275,9 @@ function markAsGenerated(moduleName){
 /**
  * Generates types/ from scratch, so a module removed from source/ leaves no declaration behind, and checks the result.
  *
- * @returns {Promise<{declarationNames : Array<String>, brokenModuleNames : Array<String>}>} the names of the
- *   declaration files, e.g. `['animation.d.ts', 'arrays.d.ts', …]`, and the listed modules whose declarations still
- *   do not compile
+ * @returns {Promise<{declarationNames : Array<String>, brokenModuleNames : Array<String>, attachedTypedefCount :
+ *   number}>} the names of the declaration files, e.g. `['animation.d.ts', 'arrays.d.ts', …]`, the listed modules
+ *   whose declarations still do not compile, and how many typedef and callback blocks were moved onto their types
  * @throws {Error} with TypeScript's complete output, if generating fails or the declaration of a module outside
  *   MODULES_WITH_BROKEN_DECLARATIONS does not compile; naming the modules, if listed ones compile
  */
@@ -139,6 +289,8 @@ export async function buildTypes(){
 
 	clearDirectory(TYPES_DIR);
 	await runCommand(TSC_BIN, ['--project', TYPES_CONFIG]);
+
+	const attachedTypedefCount = moduleNames.reduce((count, moduleName) => count + attachTypedefDocs(moduleName), 0);
 
 	const
 		{brokenModuleNames, output} = await checkDeclarations(declarationNames),
@@ -158,5 +310,5 @@ export async function buildTypes(){
 
 	moduleNames.forEach(markAsGenerated);
 
-	return {declarationNames, brokenModuleNames};
+	return {declarationNames, brokenModuleNames, attachedTypedefCount};
 }

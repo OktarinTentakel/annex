@@ -1,0 +1,5 @@
+{
+	"name" : "file-intro",
+	"description" : "JSDoc plugin showing a module's @file banner as the intro of its namespace page.",
+	"main" : "index.js"
+}

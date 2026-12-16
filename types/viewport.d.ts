@@ -424,6 +424,24 @@ export declare function isInViewport(element: HTMLElement, mustBeFullyInside?: b
  * scrollTo(window, null, 500, 0, false, true);
  */
 export declare function scrollTo(element: HTMLElement | Window, durationMs?: number | null, offset?: number | null, easing?: string | null, scrollEvenIfFullyInViewport?: boolean | null, cancelOnUserScroll?: boolean | null): Basic.Deferred;
+/**
+ * @type Object
+ *
+ * @property {Number} scrollTop - scroll distance of the window/document in pixels to the upper bound of the viewport
+ * @property {String} scrollDirection - either "down" or "up", depending on the last scroll movement
+ * @property {String} fuzzyScrollDirection - either "down" or "up", depending on the last scroll movement; the user needs to scroll at least a small distance in the opposite direction for this to change, minimal changes will not change this
+ * @property {Number} width - inner width of the window/viewport
+ * @property {Number} height - inner height of the window/viewport
+ * @property {Object} bounds - the viewport bound rectangle
+ * @property {Number} bounds.top - upper bound of the viewport (typically 0)
+ * @property {Number} bounds.right - right edge of the viewport (typically equals width)
+ * @property {Number} bounds.bottom - bottom edge of the viewport (typically equals height)
+ * @property {Number} bounds.left - left bound of the viewport (typically 0)
+ * @property {Number} bounds.width - inner width of the window/viewport
+ * @property {Number} bounds.height - inner height of the window/viewport
+ *
+ * @memberof Viewport
+ */
 export type ViewportInfo = {
     /**
      * - scroll distance of the window/document in pixels to the upper bound of the viewport
@@ -459,25 +477,6 @@ export type ViewportInfo = {
 };
 /**
  * @namespace Viewport:VisibilityObserver
- */
-/**
- * @typedef ViewportInfo
- * @type Object
- *
- * @property {Number} scrollTop - scroll distance of the window/document in pixels to the upper bound of the viewport
- * @property {String} scrollDirection - either "down" or "up", depending on the last scroll movement
- * @property {String} fuzzyScrollDirection - either "down" or "up", depending on the last scroll movement; the user needs to scroll at least a small distance in the opposite direction for this to change, minimal changes will not change this
- * @property {Number} width - inner width of the window/viewport
- * @property {Number} height - inner height of the window/viewport
- * @property {Object} bounds - the viewport bound rectangle
- * @property {Number} bounds.top - upper bound of the viewport (typically 0)
- * @property {Number} bounds.right - right edge of the viewport (typically equals width)
- * @property {Number} bounds.bottom - bottom edge of the viewport (typically equals height)
- * @property {Number} bounds.left - left bound of the viewport (typically 0)
- * @property {Number} bounds.width - inner width of the window/viewport
- * @property {Number} bounds.height - inner height of the window/viewport
- *
- * @memberof Viewport
  */
 /**
  * A class offering extended visibility information about elements in regard to their positioning to the viewport

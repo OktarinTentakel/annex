@@ -70,7 +70,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="arrays.js.html">arrays.js</a>, <a href="arrays.js.html#line155">line 155</a>
+        <a href="arrays.js.html">arrays.js</a>, <a href="arrays.js.html#line209">line 209</a>
     </li></ul></dd>
     
 
@@ -113,13 +113,13 @@
 
 
 <div class="description">
-    <p>Generates a numerical or a character range.</p>
-<p>Define a &quot;from&quot; and a &quot;to&quot; value and let the function fill the rest automatically, returning
-an array with a complete list.</p>
-<p>&quot;from&quot; and &quot;to&quot; can be numbers or strings. The first character of the string will be used.
-If you use strings and numbers mixed, the numbers will be interpreted as character codes.</p>
-<p>&quot;from&quot; and &quot;to&quot; do not have to be in ascending order and can also be in reverse.</p>
-<p>Add a &quot;step&quot; to define the value frequency.</p>
+    <p>Generates a range of numbers or characters, from <code>from</code> to <code>to</code> in steps of <code>step</code>.</p>
+<p>Two numbers give numbers. A string stands for its first character and makes the range one of characters; a number
+next to a string is read as a character code (97 is &quot;a&quot;). The range runs backwards if <code>to</code> is smaller than <code>from</code>.
+If the steps do not hit <code>to</code> exactly, the range ends at the last value before it.</p>
+<p>Numbers are rounded to the decimal places of <code>from</code> and <code>step</code>, so steps of 0.1 give 0.3, not the float sum
+0.30000000000000004. Characters are whole code points, so an emoji counts as one; fractional character codes are
+truncated.</p>
 </div>
 
 
@@ -190,9 +190,7 @@ If you use strings and numbers mixed, the numbers will be interpreted as charact
                 </td>
             
 
-            <td class="description last"><p>the start of the range, may also be negative,
-if larger than &quot;to&quot;, the range is created in reverse,
-as a string, this can be a single character</p></td>
+            <td class="description last"><p>the first value of the range, a number or a string whose first character is used</p></td>
         </tr>
 
     
@@ -230,9 +228,7 @@ as a string, this can be a single character</p></td>
                 </td>
             
 
-            <td class="description last"><p>the end of the range, may also be negative,
-if smaller than &quot;from&quot;, the range is created in reverse,
-as a string, this can be a single character</p></td>
+            <td class="description last"><p>the value to end at, a number or a string whose first character is used</p></td>
         </tr>
 
     
@@ -273,8 +269,7 @@ as a string, this can be a single character</p></td>
                 </td>
             
 
-            <td class="description last"><p>the (positive) step length in the range to use between individual range values,
-if the step length does not hit &quot;to&quot; exactly, the range will end at the last possible value before &quot;to&quot;</p></td>
+            <td class="description last"><p>the positive distance between two values, also for ranges running backwards</p></td>
         </tr>
 
     
@@ -315,7 +310,7 @@ if the step length does not hit &quot;to&quot; exactly, the range will end at th
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="arrays.js.html">arrays.js</a>, <a href="arrays.js.html#line195">line 195</a>
+        <a href="arrays.js.html">arrays.js</a>, <a href="arrays.js.html#line256">line 256</a>
     </li></ul></dd>
     
 
@@ -337,13 +332,13 @@ if the step length does not hit &quot;to&quot; exactly, the range will end at th
 
 
 <h5>Throws:</h5>
-
-        
+<ul>
+        <li>
 
 <dl>
     <dt>
         <div class="param-desc">
-        <p>if &quot;from&quot; or &quot;to&quot; are empty strings</p>
+        <p>if <code>from</code> or <code>to</code> is neither a finite number nor a non-empty string</p>
         </div>
     </dt>
     <dd></dd>
@@ -363,15 +358,69 @@ if the step length does not hit &quot;to&quot; exactly, the range will end at th
     <dd></dd>
 </dl>
 
-
+</li>
     
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if a number read as a character code is no valid code point</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if <code>step</code> is no positive finite number</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    </ul>
 
 
 <h5>Returns:</h5>
 
         
 <div class="param-desc">
-    new array with generated range
+    the range: numbers if `from` and `to` are both numbers, characters otherwise
 </div>
 
 
@@ -396,14 +445,26 @@ if the step length does not hit &quot;to&quot; exactly, the range will end at th
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>generateRange(0, 10, 2)
+    <pre class="prettyprint"><code>generateRange(0, 10, 2);
 //=> [0, 2, 4, 6, 8, 10]
 
-generateRange(5, -5, 3.5)
+generateRange(5, -5, 3.5);
 //=> [5, 1.5, -2]
 
-generateRange('a', 'g', 3)
-//=> ['a', 'd', 'g']</code></pre>
+generateRange(0, 0.5, 0.1);
+//=> [0, 0.1, 0.2, 0.3, 0.4, 0.5]
+
+generateRange('a', 'g', 3);
+//=> ['a', 'd', 'g']
+
+generateRange('Z', 88);
+//=> ['Z', 'Y', 'X']
+
+generateRange('🌑', '🌕');
+//=> ['🌑', '🌒', '🌓', '🌔', '🌕']
+
+generateRange(1, 10, 0);
+//=> throws Error('Arrays:generateRange | "step" must be a positive finite number')</code></pre>
 
 
 
@@ -429,7 +490,7 @@ generateRange('a', 'g', 3)
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Tue Dec 15 2026 22:54:59 GMT+0000 (Coordinated Universal Time)
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Wed Dec 16 2026 17:23:05 GMT+0000 (Coordinated Universal Time)
 </footer>
 
 <script> prettyPrint(); </script>

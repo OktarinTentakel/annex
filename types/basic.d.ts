@@ -1,10 +1,14 @@
 // generated from source/basic.js by `make build`, edit the doc blocks there, never this file
-/*!
- * Module Basic
- */
+/**
+ * ~BASIC~
+ *
+ * Type checks, value guards and small helpers the other modules build on.
+ *
+ * @file
+ **/
 /**
  * @namespace Basic:assert
- */
+ **/
 /**
  * Throws an error with the given message if the condition is falsy.
  *
@@ -23,20 +27,19 @@
  *
  * assert(isInt(1.5), 'Cart:addItem | quantity must be an integer');
  * //=> throws Error('Cart:addItem | quantity must be an integer')
- */
+ **/
 export declare function assert(condition: any, message?: string): void;
-export type TypeDef_AttemptClosure = () => any;
-/**
- * @namespace Basic:attempt
- */
 /**
  * The code attempt executes, called without arguments, its result is ignored.
  *
- * @callback TypeDef_AttemptClosure
  * @returns {*} anything, the result is ignored
  *
  * @memberof Basic
- */
+ **/
+export type TypeDef_AttemptClosure = () => any;
+/**
+ * @namespace Basic:attempt
+ **/
 /**
  * Attempts to compute contents of closure and catch all occurring exceptions.
  * The boolean result tells you if the operation was successful or not.
@@ -59,11 +62,11 @@ export type TypeDef_AttemptClosure = () => any;
  *
  * attempt(() => JSON.parse('{a : 1}'));
  * //=> false
- */
+ **/
 export declare function attempt(closure: TypeDef_AttemptClosure): boolean;
 /**
  * @namespace Basic:hasValue
- */
+ **/
 /**
  * Checks if all arguments have a value, being neither undefined nor null (not "nullish").
  * Called without arguments, there is nothing that has a value, so the result is false.
@@ -83,11 +86,11 @@ export declare function attempt(closure: TypeDef_AttemptClosure): boolean;
  *
  * hasValue();
  * //=> false
- */
+ **/
 export declare function hasValue(...args: any[]): boolean;
 /**
  * @namespace Basic:size
- */
+ **/
 /**
  * Determines the size of a collection or value.
  *
@@ -138,11 +141,11 @@ export declare function hasValue(...args: any[]): boolean;
  *
  * size(undefined);
  * //=> null
- */
+ **/
 export declare function size(target: any, countStringCharacters?: boolean): number | null;
 /**
  * @namespace Basic:isEmpty
- */
+ **/
 /**
  * Checks if arguments represent "empty" (undefined, null, '', 0, [], {} or an empty Set/Map) values.
  * Will return true if all arguments are considered empty, which includes calling it without any.
@@ -167,11 +170,11 @@ export declare function size(target: any, countStringCharacters?: boolean): numb
  *
  * isEmpty({__empty__ : [false, '0']}, false, '0', null);
  * //=> true
- */
+ **/
 export declare function isEmpty(...args: any[]): boolean;
 /**
  * @namespace Basic:isNullish
- */
+ **/
 /**
  * Checks if arguments represent "nullish" (undefined or null) values.
  * Will return true if all arguments are considered nullish, which includes calling it without any.
@@ -195,11 +198,11 @@ export declare function isEmpty(...args: any[]): boolean;
  *
  * isNullish({__nullish__ : [0, false]}, null, 0, false);
  * //=> true
- */
+ **/
 export declare function isNullish(...args: any[]): boolean;
 /**
  * @namespace Basic:hasMembers
- */
+ **/
 /**
  * "Validates" an object in a very basic way by checking if all given members are present and are not nullish.
  * A nullish object has no members at all.
@@ -221,21 +224,20 @@ export declare function isNullish(...args: any[]): boolean;
  *
  * hasMembers(null, 'fluff');
  * //=> false
- */
+ **/
 export declare function hasMembers(obj: any, memberNames: string | Array<string>, verbose?: boolean): boolean;
-export type TypeDef_OrDefaultCaster = (value: any) => any;
-/**
- * @namespace Basic:orDefault
- */
 /**
  * A custom caster for orDefault, transforming a value that is not considered empty.
  *
- * @callback TypeDef_OrDefaultCaster
  * @param {*} value - the value to transform
  * @returns {*} the transformed value
  *
  * @memberof Basic
- */
+ **/
+export type TypeDef_OrDefaultCaster = (value: any) => any;
+/**
+ * @namespace Basic:orDefault
+ **/
 /**
  * Returns a default value instead of an empty one: undefined, null and any additional empty values given.
  * Define a caster to force a value that is not empty into a certain data type.
@@ -273,11 +275,11 @@ export type TypeDef_OrDefaultCaster = (value: any) => any;
  *
  * orDefault('1983-03-16', null, value => new Date(value)).getFullYear();
  * //=> 1983
- */
+ **/
 export declare function orDefault(value: any, defaultValue: any, caster?: ("str" | null) | "string" | "int" | "integer" | "bool" | "boolean" | "float" | "arr" | "array" | TypeDef_OrDefaultCaster, additionalEmptyValues?: Array<any> | null): any;
 /**
  * @namespace Basic:getType
- */
+ **/
 /**
  * Detects the type of a value, like the
  * [typeof operator](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/typeof) does,
@@ -330,11 +332,11 @@ export declare function orDefault(value: any, defaultValue: any, caster?: ("str"
  *
  * getType(new Number(1));
  * //=> 'object'
- */
+ **/
 export declare function getType(value: any): "undefined" | "null" | "number" | "bigint" | "boolean" | "string" | "object" | "array" | "function" | "date" | "error" | "regexp" | "symbol" | "set" | "weakset" | "map" | "weakmap" | "generator" | "iterator" | "window" | "url" | "urlsearchparams" | "htmldocument" | "htmlelement" | "svgelement" | "htmlcollection" | "nodelist";
 /**
  * @namespace Basic:isA
- */
+ **/
 /**
  * Checks if a value is of a certain type, as getType detects it.
  * Type names are case-insensitive. An unknown type name logs a warning and returns false.
@@ -378,11 +380,11 @@ export declare function getType(value: any): "undefined" | "null" | "number" | "
  *
  * isA([], 'object');
  * //=> false
- */
+ **/
 export declare function isA(value: any, type: "undefined" | "null" | "number" | "bigint" | "boolean" | "string" | "object" | "array" | "function" | "date" | "error" | "regexp" | "symbol" | "set" | "weakset" | "map" | "weakmap" | "generator" | "iterator" | "window" | "url" | "urlsearchparams" | "htmldocument" | "htmlelement" | "svgelement" | "htmlcollection" | "nodelist"): boolean;
 /**
  * @namespace Basic:isBoolean
- */
+ **/
 /**
  * Returns if a value is a boolean value.
  *
@@ -397,11 +399,11 @@ export declare function isA(value: any, type: "undefined" | "null" | "number" | 
  *
  * isBoolean('true');
  * //=> false
- */
+ **/
 export declare function isBoolean(value: any): boolean;
 /**
  * @namespace Basic:isNumber
- */
+ **/
 /**
  * Returns if a value is a number. NaN and Infinity are numbers too, numeric strings are not.
  *
@@ -424,11 +426,11 @@ export declare function isBoolean(value: any): boolean;
  *
  * isNumber('42');
  * //=> false
- */
+ **/
 export declare function isNumber(value: any): boolean;
 /**
  * @namespace Basic:isBigInt
- */
+ **/
 /**
  * Returns if a value is a BigInt value.
  *
@@ -443,11 +445,11 @@ export declare function isNumber(value: any): boolean;
  *
  * isBigInt(42);
  * //=> false
- */
+ **/
 export declare function isBigInt(value: any): boolean;
 /**
  * @namespace Basic:isInt
- */
+ **/
 /**
  * Returns if a value is an integer number: a number without a fraction, not a numeric string.
  * Since JS only knows the data type "number", all integers are usable as floats, but not the other way round.
@@ -468,11 +470,11 @@ export declare function isBigInt(value: any): boolean;
  *
  * isInt('42');
  * //=> false
- */
+ **/
 export declare function isInt(value: any): boolean;
 /**
  * @namespace Basic:isFloat
- */
+ **/
 /**
  * Returns if a value is a number usable as a float in calculations, not a numeric string.
  * JS puts integers and floats into the same "number" type, so every integer is a float too, but not the other way
@@ -494,11 +496,11 @@ export declare function isInt(value: any): boolean;
  *
  * isFloat('42.42');
  * //=> false
- */
+ **/
 export declare function isFloat(value: any): boolean;
 /**
  * @namespace Basic:isNaN
- */
+ **/
 /**
  * Returns if a value is NaN.
  *
@@ -524,11 +526,11 @@ export declare function isFloat(value: any): boolean;
  *
  * isNaN('foo', false);
  * //=> true
- */
+ **/
 export declare function isNaN(value: any, checkForIdentity?: boolean): boolean;
 /**
  * @namespace Basic:isString
- */
+ **/
 /**
  * Returns if a value is a string.
  *
@@ -543,11 +545,11 @@ export declare function isNaN(value: any, checkForIdentity?: boolean): boolean;
  *
  * isString(new String('foo'));
  * //=> false
- */
+ **/
 export declare function isString(value: any): boolean;
 /**
  * @namespace Basic:isSymbol
- */
+ **/
 /**
  * Returns if a value is a symbol.
  *
@@ -563,11 +565,11 @@ export declare function isString(value: any): boolean;
  *
  * isSymbol('foo');
  * //=> false
- */
+ **/
 export declare function isSymbol(value: any): boolean;
 /**
  * @namespace Basic:isFunction
- */
+ **/
 /**
  * Returns if a value is a function, including async functions, generator functions and classes.
  *
@@ -582,11 +584,11 @@ export declare function isSymbol(value: any): boolean;
  *
  * isFunction({call : () => {}});
  * //=> false
- */
+ **/
 export declare function isFunction(value: any): boolean;
 /**
  * @namespace Basic:isObject
- */
+ **/
 /**
  * Returns if a value is an object without a more specific type.
  *
@@ -613,11 +615,11 @@ export declare function isFunction(value: any): boolean;
  *
  * isObject(null);
  * //=> false
- */
+ **/
 export declare function isObject(value: any): boolean;
 /**
  * @namespace Basic:isPlainObject
- */
+ **/
 /**
  * Returns if a value is a "plain object", like the object literal `{hello : 'world'}`.
  * This is especially helpful when dealing with config objects.
@@ -640,11 +642,11 @@ export declare function isObject(value: any): boolean;
  *
  * isPlainObject(Object.create(null));
  * //=> false
- */
+ **/
 export declare function isPlainObject(value: any): boolean;
 /**
  * @namespace Basic:isArray
- */
+ **/
 /**
  * Returns if a value is an array.
  *
@@ -659,11 +661,11 @@ export declare function isPlainObject(value: any): boolean;
  *
  * isArray(new Set([1, 2, 3]));
  * //=> false
- */
+ **/
 export declare function isArray(value: any): boolean;
 /**
  * @namespace Basic:isDate
- */
+ **/
 /**
  * Returns if a value is a date.
  *
@@ -678,11 +680,11 @@ export declare function isArray(value: any): boolean;
  *
  * isDate('2026-12-15');
  * //=> false
- */
+ **/
 export declare function isDate(value: any): boolean;
 /**
  * @namespace Basic:isError
- */
+ **/
 /**
  * Returns if a value is an error.
  *
@@ -697,11 +699,11 @@ export declare function isDate(value: any): boolean;
  *
  * isError('foo');
  * //=> false
- */
+ **/
 export declare function isError(value: any): boolean;
 /**
  * @namespace Basic:isGenerator
- */
+ **/
 /**
  * Returns if a value is a generator.
  *
@@ -717,11 +719,11 @@ export declare function isError(value: any): boolean;
  *
  * isGenerator(function*(){ yield 1; });
  * //=> false
- */
+ **/
 export declare function isGenerator(value: any): boolean;
 /**
  * @namespace Basic:isIterator
- */
+ **/
 /**
  * Returns if a value is an iterator.
  *
@@ -737,11 +739,11 @@ export declare function isGenerator(value: any): boolean;
  *
  * isIterator(new Set([1, 2]));
  * //=> false
- */
+ **/
 export declare function isIterator(value: any): boolean;
 /**
  * @namespace Basic:isRegExp
- */
+ **/
 /**
  * Returns if a value is a regular expression.
  *
@@ -756,11 +758,11 @@ export declare function isIterator(value: any): boolean;
  *
  * isRegExp('/foo/g');
  * //=> false
- */
+ **/
 export declare function isRegExp(value: any): boolean;
 /**
  * @namespace Basic:isSet
- */
+ **/
 /**
  * Returns if a value is a set.
  *
@@ -776,11 +778,11 @@ export declare function isRegExp(value: any): boolean;
  *
  * isSet(new WeakSet());
  * //=> false
- */
+ **/
 export declare function isSet(value: any): boolean;
 /**
  * @namespace Basic:isWeakSet
- */
+ **/
 /**
  * Returns if a value is a weak set.
  *
@@ -796,11 +798,11 @@ export declare function isSet(value: any): boolean;
  *
  * isWeakSet(new Set());
  * //=> false
- */
+ **/
 export declare function isWeakSet(value: any): boolean;
 /**
  * @namespace Basic:isMap
- */
+ **/
 /**
  * Returns if a value is a map.
  *
@@ -816,11 +818,11 @@ export declare function isWeakSet(value: any): boolean;
  *
  * isMap({});
  * //=> false
- */
+ **/
 export declare function isMap(value: any): boolean;
 /**
  * @namespace Basic:isWeakMap
- */
+ **/
 /**
  * Returns if a value is a weak map.
  *
@@ -836,11 +838,11 @@ export declare function isMap(value: any): boolean;
  *
  * isWeakMap(new Map());
  * //=> false
- */
+ **/
 export declare function isWeakMap(value: any): boolean;
 /**
  * @namespace Basic:isDocument
- */
+ **/
 /**
  * Returns if a value is an HTML document.
  *
@@ -855,11 +857,11 @@ export declare function isWeakMap(value: any): boolean;
  *
  * isDocument(document.body);
  * //=> false
- */
+ **/
 export declare function isDocument(value: any): boolean;
 /**
  * @namespace Basic:isElement
- */
+ **/
 /**
  * Returns if a value is an HTML element.
  *
@@ -879,11 +881,11 @@ export declare function isDocument(value: any): boolean;
  *
  * isElement(document.createTextNode('foo'));
  * //=> false
- */
+ **/
 export declare function isElement(value: any): boolean;
 /**
  * @namespace Basic:isSvg
- */
+ **/
 /**
  * Returns if a value is an SVG element.
  *
@@ -903,11 +905,11 @@ export declare function isElement(value: any): boolean;
  *
  * isSvg(document.createElement('svg'));
  * //=> false
- */
+ **/
 export declare function isSvg(value: any): boolean;
 /**
  * @namespace Basic:isCollection
- */
+ **/
 /**
  * Returns if a value is a collection of HTML elements.
  *
@@ -930,11 +932,11 @@ export declare function isSvg(value: any): boolean;
  *
  * isCollection(document.body.childNodes);
  * //=> false
- */
+ **/
 export declare function isCollection(value: any): boolean;
 /**
  * @namespace Basic:isNodeList
- */
+ **/
 /**
  * Returns if a value is a node list.
  *
@@ -956,11 +958,11 @@ export declare function isCollection(value: any): boolean;
  *
  * isNodeList(document.body.children);
  * //=> false
- */
+ **/
 export declare function isNodeList(value: any): boolean;
 /**
  * @namespace Basic:isWindow
- */
+ **/
 /**
  * Returns if a value is a window.
  *
@@ -975,11 +977,11 @@ export declare function isNodeList(value: any): boolean;
  *
  * isWindow(document);
  * //=> false
- */
+ **/
 export declare function isWindow(value: any): boolean;
 /**
  * @namespace Basic:isUrl
- */
+ **/
 /**
  * Returns if a value is a URL object.
  *
@@ -994,11 +996,11 @@ export declare function isWindow(value: any): boolean;
  *
  * isUrl('https://example.com/foo');
  * //=> false
- */
+ **/
 export declare function isUrl(value: any): boolean;
 /**
  * @namespace Basic:isUrlSearchParams
- */
+ **/
 /**
  * Returns if a value is a URLSearchParams object.
  *
@@ -1013,11 +1015,11 @@ export declare function isUrl(value: any): boolean;
  *
  * isUrlSearchParams('?a=1');
  * //=> false
- */
+ **/
 export declare function isUrlSearchParams(value: any): boolean;
 /**
  * @namespace Basic:isEventTarget
- */
+ **/
 /**
  * Returns if a value is an EventTarget, which means that it is able to dispatch and receive events.
  *
@@ -1040,11 +1042,11 @@ export declare function isUrlSearchParams(value: any): boolean;
  *
  * isEventTarget({addEventListener : () => {}});
  * //=> false
- */
+ **/
 export declare function isEventTarget(value: any): boolean;
 /**
  * @namespace Basic:isSelector
- */
+ **/
 /**
  * Returns if a value is a valid selector, usable in methods such as querySelector
  * and querySelectorAll.
@@ -1062,11 +1064,11 @@ export declare function isEventTarget(value: any): boolean;
  *
  * isSelector('main >');
  * //=> false
- */
+ **/
 export declare function isSelector(value: any): boolean;
 /**
  * @namespace Basic:getPotentialId
- */
+ **/
 /**
  * Determines if a given value is potentially a valid id for something, because it matches a format of a given
  * prefix, postfix, and id regex and returns the found id, if any.
@@ -1096,11 +1098,11 @@ export declare function isSelector(value: any): boolean;
  *
  * getPotentialId('item-foo', 'item-');
  * //=> null
- */
+ **/
 export declare function getPotentialId(value: any, prefix?: string | null, idRex?: string | null, postfix?: string | null, maskFixes?: boolean): string | null;
 /**
  * @namespace Basic:isPotentialId
- */
+ **/
 /**
  * Determines if a given value is potentially a valid id for something, because it matches a format of a given
  * prefix, postfix, and id regex.
@@ -1126,11 +1128,11 @@ export declare function getPotentialId(value: any, prefix?: string | null, idRex
  *
  * isPotentialId('item-0', 'item-');
  * //=> false
- */
+ **/
 export declare function isPotentialId(value: any, prefix?: string | null, idRex?: string | null, postfix?: string | null, maskFixes?: boolean): boolean;
 /**
  * @namespace Basic:min
- */
+ **/
 /**
  * Applies a lower bound to a value: returns the value, or the lower bound if the value is "smaller".
  * So this returns the "bigger" of the two values, unlike Math.min, which it is not meant to replace.
@@ -1151,11 +1153,11 @@ export declare function isPotentialId(value: any, prefix?: string | null, idRex?
  *
  * min(5, 0);
  * //=> 5
- */
+ **/
 export declare function min(value: any, minValue: any): any;
 /**
  * @namespace Basic:max
- */
+ **/
 /**
  * Applies an upper bound to a value: returns the value, or the upper bound if the value is "bigger".
  * So this returns the "smaller" of the two values, unlike Math.max, which it is not meant to replace.
@@ -1176,11 +1178,11 @@ export declare function min(value: any, minValue: any): any;
  *
  * max(50, 100);
  * //=> 50
- */
+ **/
 export declare function max(value: any, maxValue: any): any;
 /**
  * @namespace Basic:minMax
- */
+ **/
 /**
  * Keeps a value between a lower and an upper bound: returns the value if it lies between them, the lower bound if
  * it is "smaller" and the upper bound if it is "bigger". Both bounds may be equal.
@@ -1209,11 +1211,11 @@ export declare function max(value: any, maxValue: any): any;
  *
  * minMax(100, 50, -100);
  * //=> throws Error('Basic:minMax | minValue can not be larger than maxValue')
- */
+ **/
 export declare function minMax(minValue: any, value: any, maxValue: any): any;
 /**
  * @namespace Basic:round
- */
+ **/
 /**
  * Rounds a number to defined precision.
  *
@@ -1240,49 +1242,45 @@ export declare function minMax(minValue: any, value: any, maxValue: any): any;
  *
  * round(-2.5);
  * //=> -3
- */
+ **/
 export declare function round(value: number | string, precision?: number): number;
-export type TypeDef_DeferredStatus = "pending" | "fulfilled" | "rejected";
-export type TypeDef_DeferredFulfilledHandler<T> = (value: T) => any;
-export type TypeDef_DeferredRejectedHandler = (reason: any) => any;
-export type TypeDef_DeferredSettledHandler = () => any;
-/**
- * @namespace Basic:Deferred
- */
 /**
  * The status of a Deferred: "pending" until it settles, then "fulfilled" or "rejected" for good.
  *
- * @typedef {"pending"|"fulfilled"|"rejected"} TypeDef_DeferredStatus
  *
  * @memberof Basic
- */
+ **/
+export type TypeDef_DeferredStatus = "pending" | "fulfilled" | "rejected";
 /**
  * A handler for a fulfilled Deferred, getting the resolution value.
  *
  * @template T
- * @callback TypeDef_DeferredFulfilledHandler
  * @param {T} value - the value the Deferred resolved with
  * @returns {*} anything, becomes the value of the promise returned by "then"
  *
  * @memberof Basic
- */
+ **/
+export type TypeDef_DeferredFulfilledHandler<T> = (value: T) => any;
 /**
  * A handler for a rejected Deferred, getting the rejection reason.
  *
- * @callback TypeDef_DeferredRejectedHandler
  * @param {*} reason - the error/reason the Deferred rejected with
  * @returns {*} anything, becomes the value of the promise returned by "then" or "catch"
  *
  * @memberof Basic
- */
+ **/
+export type TypeDef_DeferredRejectedHandler = (reason: any) => any;
 /**
  * A handler for a settled Deferred, getting no value, whatever the outcome.
  *
- * @callback TypeDef_DeferredSettledHandler
  * @returns {*} anything, ignored unless it is a rejecting promise or the handler throws
  *
  * @memberof Basic
- */
+ **/
+export type TypeDef_DeferredSettledHandler = () => any;
+/**
+ * @namespace Basic:Deferred
+ **/
 /**
  * Wraps a promise, so it can be resolved or rejected from outside its executor function. This decouples
  * settling a promise from creating it: a Deferred can be passed around as a reference, for example as a property
@@ -1323,32 +1321,32 @@ export type TypeDef_DeferredSettledHandler = () => any;
  * answer.reject(new Error('too late'));
  * answer.status;
  * //=> 'fulfilled'
- */
+ **/
 export declare class Deferred<T> {
     #private;
     /**
      * The wrapped promise.
      *
      * @type {Promise<T>}
-     */
+     **/
     promise: Promise<T>;
     /**
      * May contain (a) provisional value(s) to use for a newly instantiated Deferred,
      * before it has resolved to the actual value(s).
      *
      * @type {?T}
-     */
+     **/
     provision: T | null;
     /**
      * Holds the current resolution status, can either be "pending", "fulfilled", or "rejected".
      *
      * @type {TypeDef_DeferredStatus}
-     */
+     **/
     status: TypeDef_DeferredStatus;
     /**
      * @param {?T} [provision=null] - (a) provisional value(s) to use for a newly instantiated Deferred,
      *   before it has resolved to the actual value(s)
-     */
+     **/
     constructor(provision?: T | null);
     /**
      * Resolves the wrapped promise with a given value, or with the outcome of a given promise or thenable.
@@ -1357,7 +1355,7 @@ export declare class Deferred<T> {
      * @param {T|PromiseLike<T>} [resolution] - the value to resolve the promise with, or a promise or
      *   thenable to take the outcome from
      * @returns {void}
-     */
+     **/
     resolve(resolution?: T | PromiseLike<T>): void;
     /**
      * Rejects the wrapped promise with a given error/reason.
@@ -1365,13 +1363,13 @@ export declare class Deferred<T> {
      *
      * @param {*} [rejection] - the error/reason to reject the promise with
      * @returns {void}
-     */
+     **/
     reject(rejection?: any): void;
     /**
      * Returns if the Deferred has settled, being either "fulfilled" or "rejected".
      *
      * @returns {boolean} true if the Deferred is no longer "pending"
-     */
+     **/
     isSettled(): boolean;
     /**
      * Defines handlers for the wrapped promise and returns the result.
@@ -1383,7 +1381,7 @@ export declare class Deferred<T> {
      * @param {?TypeDef_DeferredRejectedHandler} [onRejected] - function to call if promise rejects,
      *   gets reason value
      * @returns {Promise<*>} a promise for what the called handler returns
-     */
+     **/
     then(onResolved?: TypeDef_DeferredFulfilledHandler<T> | null, onRejected?: TypeDef_DeferredRejectedHandler | null): Promise<any>;
     /**
      * Defines an error handler for the wrapped promise and returns its result.
@@ -1391,31 +1389,30 @@ export declare class Deferred<T> {
      * @param {?TypeDef_DeferredRejectedHandler} [onRejected] - function to call if promise rejects,
      *   gets reason value
      * @returns {Promise<*>} a promise for the resolution value, or what the handler returns on rejection
-     */
+     **/
     catch(onRejected?: TypeDef_DeferredRejectedHandler | null): Promise<any>;
     /**
      * Defines a "settled" handler for the wrapped promise, called without a value, whatever the outcome.
      *
      * @param {?TypeDef_DeferredSettledHandler} [onFinally] - function to call if promise settles with any result
      * @returns {Promise<T>} a promise settling like the wrapped one, unless the handler throws or rejects
-     */
+     **/
     finally(onFinally?: TypeDef_DeferredSettledHandler | null): Promise<T>;
 }
-export type TypeDef_ObservableSubscription<T> = (newValue?: T, oldValue?: T) => void;
-/**
- * @namespace Basic:Observable
- */
 /**
  * A subscription to an Observable, called on each change with the new and the old value.
  *
  * @template T
- * @callback TypeDef_ObservableSubscription
  * @param {T} [newValue] - the value just set
  * @param {T} [oldValue] - the value before
  * @returns {void}
  *
  * @memberof Basic
- */
+ **/
+export type TypeDef_ObservableSubscription<T> = (newValue?: T, oldValue?: T) => void;
+/**
+ * @namespace Basic:Observable
+ **/
 /**
  * Holds a value and lets functions subscribe to its future changes, with the bare minimum feature set for that.
  *
@@ -1447,18 +1444,18 @@ export type TypeDef_ObservableSubscription<T> = (newValue?: T, oldValue?: T) => 
  *
  * status.getValue();
  * //=> 'ok'
- */
+ **/
 export declare class Observable<T> {
     #private;
     /**
      * @param {T} initialValue - the initial value of the observable, before any changes
-     */
+     **/
     constructor(initialValue: T);
     /**
      * Returns the current value.
      *
      * @returns {T} the current value
-     */
+     **/
     getValue(): T;
     /**
      * Sets a new value and runs all subscriptions if it changed, or always if forced.
@@ -1467,7 +1464,7 @@ export declare class Observable<T> {
      * @param {boolean} [force=false] - usually, setting the same value again will not trigger
      *   a change, set this to true to force an update
      * @throws {*} whatever a subscription throws, after the value has been set
-     */
+     **/
     setValue(newValue: T, force?: boolean): void;
     /**
      * Registers a given function to be executed on any value change, the subscription receives the new and the old
@@ -1478,19 +1475,19 @@ export declare class Observable<T> {
      * @returns {TypeDef_ObservableSubscription<T>} the subscription value, which can later be used to
      *   unsubscribe again
      * @throws {Error} if subscription is not a function
-     */
+     **/
     subscribe(subscription: TypeDef_ObservableSubscription<T>): TypeDef_ObservableSubscription<T>;
     /**
      * Removes a given subscription again, use subscription value returned by "subscribe" here.
      *
      * @param {TypeDef_ObservableSubscription<T>} subscription - the subscription to remove
-     */
+     **/
     unsubscribe(subscription: TypeDef_ObservableSubscription<T>): void;
     /**
      * Returns a string representation of the current value.
      *
      * @returns {string} the string representation of the current value
-     */
+     **/
     toString(): string;
 }
 //# sourceMappingURL=basic.d.ts.map

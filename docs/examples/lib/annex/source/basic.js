@@ -760,6 +760,7 @@ export function isBigInt(value){
  *
  * @memberof Basic:isInt
  * @alias isInt
+ * @see isSafeInt
  * @see isFloat
  * @see isNumber
  * @example
@@ -774,6 +775,37 @@ export function isBigInt(value){
  **/
 export function isInt(value){
 	return Number.isInteger(value);
+}
+
+
+
+/**
+ * @namespace Basic:isSafeInt
+ **/
+
+/**
+ * Returns if a value is an integer number JS represents exactly: from -(2^53 - 1) to 2^53 - 1, the range of
+ * `Number.MIN_SAFE_INTEGER` and `Number.MAX_SAFE_INTEGER`. Beyond it, integers lose precision silently: 2^53 + 1
+ * equals 2^53, so calculations with such numbers, or digits read from them, cannot be trusted.
+ *
+ * @param {*} value - the value to check
+ * @returns {boolean} true if value is an integer number within the safe range
+ *
+ * @memberof Basic:isSafeInt
+ * @alias isSafeInt
+ * @see isInt
+ * @example
+ * isSafeInt(42);
+ * //=> true
+ *
+ * isSafeInt(2 ** 53);
+ * //=> false
+ *
+ * isSafeInt('42');
+ * //=> false
+ **/
+export function isSafeInt(value){
+	return Number.isSafeInteger(value);
 }
 
 

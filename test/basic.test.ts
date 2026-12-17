@@ -21,6 +21,7 @@ import {
 	isNumber,
 	isBigInt,
 	isInt,
+	isSafeInt,
 	isFloat,
 	isNaN,
 	isString,
@@ -403,6 +404,27 @@ test('isInt', (ava:ExecutionContext):void => {
 	ava.false(isInt(true));
 	ava.false(isInt(NaN));
 	ava.false(isInt(Infinity));
+});
+
+
+
+test('isSafeInt', (ava:ExecutionContext):void => {
+	// integers JS represents exactly, up to the safe limits
+	ava.true(isSafeInt(42));
+	ava.true(isSafeInt(-0));
+	ava.true(isSafeInt(Number.MAX_SAFE_INTEGER));
+	ava.true(isSafeInt(Number.MIN_SAFE_INTEGER));
+
+	// integers beyond them, which have lost precision
+	ava.false(isSafeInt(2 ** 53));
+	ava.false(isSafeInt(-(2 ** 53)));
+	ava.false(isSafeInt(1e21));
+
+	ava.false(isSafeInt(42.42));
+	ava.false(isSafeInt('42'));
+	ava.false(isSafeInt(true));
+	ava.false(isSafeInt(NaN));
+	ava.false(isSafeInt(Infinity));
 });
 
 

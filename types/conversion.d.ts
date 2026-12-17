@@ -1,157 +1,141 @@
 // generated from source/conversion.js by `make build`, edit the doc blocks there, never this file
-/*!
- * Module Conversion
- */
+/**
+ * ~CONVERSION~
+ *
+ * Encoding numbers and strings in any base from 2 to 64, or in an alphabet of your own, and decoding them again:
+ * binary, octal, hexadecimal, base 36, base64 and everything in between.
+ *
+ * @file
+ **/
 /**
  * @namespace Conversion:toBaseX
- */
+ **/
 /**
- * This function converts a value to a representation in a defined base between 2 and 64.
- * So this covers common use cases like binary, octal, hexadecimal, alphabetical, alphanumeric and, of course, base64.
+ * Encodes a number or a string in a base from 2 to 64, or in an alphabet of your own: binary, octal, hexadecimal,
+ * base 36, base64 and everything in between. fromBaseX decodes the result with the same settings.
  *
- * The result of this function is always either a decimal number or a string, just as the input value. All numbers
- * apart from decimal ones are returned as strings without a prefix. So, decimal 5 will be the number 5, but the binary
- * version will be the string "101". Positive and negative decimal integers are valid numbers here, but this
- * implementation does not support floats (multiply and divide if needed). Only numerical bases above 36 contain
- * lower case characters, so decimal 255 is "FF" in base 16 and not "ff".
+ * The result is a string without prefix: 5 in base 2 is "101", 255 in base 16 is "FF". Standard alphabets have lower
+ * case letters only from base 37 on. Integers within the safe range count as numbers, negative ones get a leading
+ * "-"; every other value, a float included, is encoded as its string, Unicode included.
  *
- * This function is Unicode safe, by using byte conversion
- * (see: https://developer.mozilla.org/en-US/docs/Glossary/Base64#the_unicode_problem).
- * Be aware that this also means that results of `btoa/atob()` and `toBaseX/fromBaseX()` are _not_ interchangeable,
- * since they work with different values internally.
+ * Three ways to encode, for different values:
  *
- * There are three approaches to changing the base of a value in JavaScript:
+ * - **Numerical** (the default): the value as one number in the target base, the way 5 is "101" in binary. Only
+ *   this way gives the results you know from other tools, but it is limited to safe integers: strings of up to
+ *   about five characters. A string in base 64 is the exception, since its base64 is already the result: any length.
+ * - **Chunks** (`useChunks`): the value's base64 in chunks of `chunkSize` digits, each converted numerically and
+ *   separated by the alphabet's first character, which then is no digit. Any length, from base 3 on.
+ * - **Character map** (`useCharacterMap`): each base64 digit replaced by a character of the alphabet, or by a short
+ *   sequence of them where the alphabet has fewer than 64 characters. Any length and any base, but the longest
+ *   results. Takes precedence over chunks.
  *
- * 1. Either you are taking the numerical/mathematical road, treating a value as a number in its alphabet being
- * interpreted as a number, where each character counting from the back is the base to the power of the
- * character index. This is the approach you'd expect, when, for instance, you'd want to convert the decimal number 5
- * to binary 101. The downside of this approach is that the relatively small max safe integer in JavaScript makes
- * converting large numbers, such as longer strings, impossible.
+ * The base64 here is that of the value's UTF-8 bytes, so neither the results nor the base64 inside are
+ * interchangeable with btoa and atob, which take only Latin-1 characters.
  *
- * 2. Therefore, the second approach takes the numeric approach but combines it with chunking, splitting the value into
- * pieces, which are, by themselves, safely convertible. The downside is that we need an extra character to delimit
- * chunks in the result, since values have non-uniform lengths. This means that this does not work with the basic
- * binary base, and we need at least 3 alphabet characters.
+ * A base takes the first characters of the smallest standard alphabet having enough: "01" for 2, "0-9A-F" for 16,
+ * "A-Za-z0-9+/" for 64. A custom alphabet, as a string or an array of strings, is sorted like base64 as far as its
+ * characters are base64's, the others after them, ascending, so the same characters always give the same alphabet.
+ * "{" and "}" are not allowed, since fromBaseX reads them as a number's marks.
  *
- * 3. The last approach uses the native base64 string encoding with `btoa()` as a safe translation layer, mapping the
- * resulting string to the target base, using a generated (and possibly paged) character map. This way treats all
- * values as strings and is not compatible with numerical conversion anymore but uses the same characters. The result
- * of this approach can encode every string of every length without structural tricks but has the longest results.
+ * Every result is decoded once before it is returned, so a value that cannot be restored throws instead of being
+ * lost. To generate codes for people to type, see Random:randomUserCode.
  *
- * This function is capable of all three approaches, which are equally safe for Unicode values. The numerical
- * approach is the default. If you want to encode large numbers or strings longer than ~6 characters, select
- * a different approach using the `useCharacterMap` or `useChunks` parameters. Character mapping has preference, while
- * chunks have no effect in character mapping.
- *
- * Each encoding process ends with a self-test, checking if the result is actually decodable using
- * `fromBaseX()`, using the same settings again. This ensures that every result is valid and retrievable in the future,
- * preventing any undiscovered errors, which would make it impossible to work with the original value again.
- *
- * You may define the base as an integer between 2 and 64 or as a custom alphabet in the same range. Integer-based
- * alphabets are generated using defined base alphabets, which are sliced if necessary. Custom alphabets are
- * automatically sorted to match base64 as far as possible, pushing additional characters to the end, which are then
- * sorted ascending by character value.
- *
- * "{" and "}" are the only forbidden characters in a custom alphabet, since we need these to mark number values in
- * `fromBaseX()`.
- *
- * Numerical conversion keeps negative numbers negative and marks the result with a preceding "-".
- *
- * Hint: if you want to genrate codes to be presented to the user, see `Random:randomUserCode`.
- *
- * @param {number|string} value - value to be encoded
- * @param {number|string|Array.<string>} [baseOrAlphabet=64] - either the numerical base to convert to (64, 36, ...)
- *   or the alphabet of characters to use in encoding; numerical bases must be between 2 and 64
- *   (if the result is chunked, we need a base 3)
- * @param {boolean} [useCharacterMap=true] - set to true, to use a character map, based on btoa(),
- *   instead of numerical conversion
- * @param {boolean} [useChunks=false] - set to true, to add chunking to the numerical approach,
- *   converting the value in groups separated by a delimiter, which is the first letter of the base's alphabet
- * @param {number} [chunkSize=6] - define a different chunk size;
- *   only change this, if 6 seems too big in your context, going higher is not advisable
+ * @param {number|string} value - the value to encode
+ * @param {?(number|string|Array<string>)} [baseOrAlphabet=64] - the base, an integer from 2 to 64 (3 with chunks), or
+ *   the alphabet's characters, 2 to 64 of them (3 with chunks)
+ * @param {?boolean} [useCharacterMap=false] - true to encode with a character map instead of numerically
+ * @param {?boolean} [useChunks=false] - true to encode numerically in chunks, separated by the alphabet's first
+ *   character
+ * @param {?number} [chunkSize=6] - the number of base64 digits per chunk, from 1 to 7
  * @returns {string} the encoded value
- * @throws {Error} if baseOrAlphabet is not usable
- * @throws {Error} if the result is not decodable again using the same settings
+ * @throws {Error} if the base or the alphabet is not usable
+ * @throws {Error} if the chunk size is no integer from 1 to 7
+ * @throws {Error} if a number is an integer outside the safe range
+ * @throws {Error} if a value is too long for numerical encoding
+ * @throws {Error} if the result does not decode to the value again
  *
  * @memberof Conversion:toBaseX
  * @alias toBaseX
  * @see fromBaseX
- * @see https://developer.mozilla.org/en-US/docs/Glossary/Base64#the_unicode_problem
+ * @see https://developer.mozilla.org/en-US/docs/Web/API/Window/btoa#unicode_strings
  * @see Random:randomUserCode
  * @example
- * toBaseX('foobar')
- * //=> 'Zm9vYmFy'
+ * toBaseX(5, 2)
+ * //=> '101'
  *
- * toBaseX(-5, 2)
- * //=> '-101'
+ * toBaseX(-666, 13)
+ * //=> '-3C3'
  *
  * toBaseX(42, 'abcdefghij')
  * //=> 'ec'
  *
- * toBaseX('too-long-for-number-conversion', 36, true)
- * //=> 'U70R0DCN0F0DS04T0BQ040R0GCN0N0JSNA03TZ0J01S0K0N0KQOA0HRN0R0C'
+ * toBaseX('Grüße')
+ * //=> 'R3LDvMOfZQ'
  *
- * toBaseX('too-long-for-number-conversion', 16, false, true)
- * //=> 'D3EF5D81F026D9DFDA970BBF17222402A47D5AD650CF6C2FE2102A494BCBDD0A2864C'
- */
-export declare function toBaseX(value: number | string, baseOrAlphabet?: number | string | Array<string>, useCharacterMap?: boolean, useChunks?: boolean, chunkSize?: number): string;
+ * toBaseX('äす', 36)
+ * //=> '2R0IRAWKK'
+ *
+ * toBaseX('an order of 42 items', 36, false, true)
+ * //=> '2HMDGTTT028Z1LKFG02JNR8JZM028DBIX7X09QI1'
+ *
+ * toBaseX('an order of 42 items', 16, true)
+ * //=> '1715461F1A45E281816D1F1A3F171F078D1F19160B291A1606'
+ *
+ * toBaseX('an order of 42 items', 36)
+ * //=> throws Error('Conversion:toBaseX | value too long for numerical encoding, use chunks or the character map')
+ **/
+export declare function toBaseX(value: number | string, baseOrAlphabet?: (number | string | Array<string>) | null, useCharacterMap?: boolean | null, useChunks?: boolean | null, chunkSize?: number | null): string;
 /**
  * @namespace Conversion:fromBaseX
- */
+ **/
 /**
- * This function converts a based representation back to its original number or string value.
- * This is the mirror function to `toBaseX()` and expects a value encoded with that function. See that function
- * for implementation details, modes, and restrictions.
+ * Decodes a value encoded by toBaseX, given the same base or alphabet and the same way of encoding.
  *
- * The result of this function is always either a decimal number or a string, just as the input value. All numbers
- * apart from decimal ones are returned as strings without a prefix. So, decimal 5 will be the number 5, but the binary
- * version will be the string "101".
+ * Whether the value is a number cannot be read from the encoded value itself, since "101" may be 5 in binary or a
+ * string's encoding. A number comes back as a number if you set `valueIsNumber`, if you pass the encoded value as a
+ * number (101), or if you mark it with braces ("{101}", "{-3C3}"); otherwise the result is a string. Values encoded
+ * with the character map always decode to strings, unless `valueIsNumber` is set.
  *
- * You may define the base as an integer between 2 and 64 or as a custom alphabet in the same range. Integer-based
- * alphabets are generated using defined base alphabets, which are sliced if necessary. Custom alphabets are
- * automatically sorted to match base64 as far as possible, pushing additional characters to the end, which are then
- * sorted ascending by character value.
+ * Base and alphabet work as in toBaseX, which explains the ways of encoding.
  *
- * "{" and "}" are the only forbidden characters in a custom alphabet, since we need these to mark number values in
- * `fromBaseX()`.
- *
- * Numerical conversion keeps negative numbers negative and marks the result with a preceding "-".
- *
- * @param {number|string} value - value to be decoded
- * @param {number|string|Array.<string>} [baseOrAlphabet=64] - either the numerical base to convert to (64, 36, ...)
- *   or the alphabet of characters to use in encoding;
- *   numerical bases must be between 2 and 64 (if the result is chunked, we need a base 3)
- * @param {boolean} [useCharacterMap=true] - set to true, to use a character map, based on btoa(),
- *   instead of numerical conversion
- * @param {boolean} [useChunks=false] - set to true, to add chunking to the numerical approach,
- *   converting the value in groups separated by a delimiter, which is the first letter of the base's alphabet
- * @param {boolean} [valueIsNumber=false] - if true, the given value is treated as a number for numerical conversion;
- *   this is necessary, since numbers such as binaries are defined as strings and are therefore not auto-detectable
- * @returns {string|number} the decoded value
- * @throws {Error} if baseOrAlphabet is not usable
- * @throws {Error} character mapped decoding fails, due to missing token/unmatched alphabet
+ * @param {number|string} value - the value to decode, a number may be marked with braces
+ * @param {?(number|string|Array<string>)} [baseOrAlphabet=64] - the base, an integer from 2 to 64 (3 with chunks), or
+ *   the alphabet's characters, 2 to 64 of them (3 with chunks)
+ * @param {?boolean} [useCharacterMap=false] - true if the value was encoded with a character map
+ * @param {?boolean} [useChunks=false] - true if the value was encoded in chunks
+ * @param {?boolean} [valueIsNumber=false] - true to decode the value as a number
+ * @returns {number|string} the decoded value, a number if it was marked as one
+ * @throws {Error} if the base or the alphabet is not usable
+ * @throws {Error} if the value contains characters outside the alphabet
+ * @throws {Error} if the value is no valid encoding in that alphabet and way of encoding
  *
  * @memberof Conversion:fromBaseX
  * @alias fromBaseX
  * @see toBaseX
  * @example
- * fromBaseX('Zm9vYmFy')
- * //=> 'foobar'
- *
- * fromBaseX('16W33YPUS', 36)
- * //=> 'äす'
+ * fromBaseX('101', 2, false, false, true)
+ * //=> 5
  *
  * fromBaseX('{-3C3}', 13)
  * //=> -666
  *
- * fromBaseX('q', 64, false, false, true)
+ * fromBaseX('{ec}', 'abcdefghij')
  * //=> 42
  *
- * fromBaseX('U70R0DCN0F0DS04T0BQ040R0GCN0N0JSNA03TZ0J01S0K0N0KQOA0HRN0R0C', 36, true)
- * //=> 'too-long-for-number-conversion'
+ * fromBaseX('R3LDvMOfZQ')
+ * //=> 'Grüße'
  *
- * fromBaseX('D3EF5D81F026D9DFDA970BBF17222402A47D5AD650CF6C2FE2102A494BCBDD0A2864C', 16, false, true)
- * //=> 'too-long-for-number-conversion'
- */
-export declare function fromBaseX(value: number | string, baseOrAlphabet?: number | string | Array<string>, useCharacterMap?: boolean, useChunks?: boolean, valueIsNumber?: boolean): string | number;
+ * fromBaseX('2R0IRAWKK', 36)
+ * //=> 'äす'
+ *
+ * fromBaseX('2HMDGTTT028Z1LKFG02JNR8JZM028DBIX7X09QI1', 36, false, true)
+ * //=> 'an order of 42 items'
+ *
+ * fromBaseX('1715461F1A45E281816D1F1A3F171F078D1F19160B291A1606', 16, true)
+ * //=> 'an order of 42 items'
+ *
+ * fromBaseX('{XYZ}', 16)
+ * //=> throws Error('Conversion:fromBaseX | "X" is not part of the alphabet')
+ **/
+export declare function fromBaseX(value: number | string, baseOrAlphabet?: (number | string | Array<string>) | null, useCharacterMap?: boolean | null, useChunks?: boolean | null, valueIsNumber?: boolean | null): number | string;
 //# sourceMappingURL=conversion.d.ts.map

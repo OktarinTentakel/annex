@@ -70,7 +70,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cookies.js.html">cookies.js</a>, <a href="cookies.js.html#line260">line 260</a>
+        <a href="cookies.js.html">cookies.js</a>, <a href="cookies.js.html#line441">line 441</a>
     </li></ul></dd>
     
 
@@ -106,16 +106,19 @@
 
     
 
-    <h4 class="name" id="setCookie"><span class="type-signature"></span>setCookie<span class="signature">(name, value<span class="signature-attributes">opt, nullable</span>, options<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; {string|<wbr>null}</span></h4>
+    <h4 class="name" id="setCookie"><span class="type-signature"></span>setCookie<span class="signature">(name, value<span class="signature-attributes">opt, nullable</span>, options<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; (nullable) {string}</span></h4>
 
     
 
 
 
 <div class="description">
-    <p>Set a cookie value (if possible) by name.</p>
-<p>The value will automatically be encoded.</p>
-<p>If you set a cookie to a nullish value, the method will try to remove the cookie with the given options.</p>
+    <p>Sets a cookie, encoding its name and value, so any string can be stored and read back as it was.</p>
+<p>The name is trimmed. Without options, the cookie belongs to the whole site (path &quot;/&quot;), is sent along with
+top-level navigations from other sites (samesite &quot;lax&quot;) and ends with the browser session. A nullish value
+removes the cookie instead, as <code>removeCookie</code> does.</p>
+<p>Browsers silently refuse some cookies: one for a foreign domain, a secure one on a page served over http, one
+larger than about 4 KB. The returned value tells whether the cookie arrived.</p>
 </div>
 
 
@@ -183,7 +186,7 @@
                 </td>
             
 
-            <td class="description last"><p>the name of the cookie to set</p></td>
+            <td class="description last"><p>the cookie's name</p></td>
         </tr>
 
     
@@ -224,7 +227,8 @@
                 </td>
             
 
-            <td class="description last"><p>the value of the cookie to set</p></td>
+            <td class="description last"><p>the value to store, a value that is no string as its string; nullish removes the
+cookie</p></td>
         </tr>
 
     
@@ -265,7 +269,7 @@
                 </td>
             
 
-            <td class="description last"><p>the cookie options to apply</p></td>
+            <td class="description last"><p>the attributes to write the cookie with</p></td>
         </tr>
 
     
@@ -306,7 +310,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cookies.js.html">cookies.js</a>, <a href="cookies.js.html#line286">line 286</a>
+        <a href="cookies.js.html">cookies.js</a>, <a href="cookies.js.html#line482">line 482</a>
     </li></ul></dd>
     
 
@@ -322,7 +326,7 @@
         
             <li><a href="Cookies_removeCookie.html">removeCookie</a></li>
         
-            <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Document/cookie#write_a_new_cookie">https://developer.mozilla.org/en-US/docs/Web/API/Document/cookie#write_a_new_cookie</a></li>
+            <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Document/cookie">https://developer.mozilla.org/en-US/docs/Web/API/Document/cookie</a></li>
         </ul>
     </dd>
     
@@ -340,14 +344,124 @@
 
 
 
+<h5>Throws:</h5>
+<ul>
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if the name is missing or empty</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if expires is neither a valid Date nor a finite number</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if max-age is not a finite number</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if samesite is none of &quot;strict&quot;, &quot;lax&quot; and &quot;none&quot;</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    </ul>
 
 
 <h5>Returns:</h5>
 
         
 <div class="param-desc">
-    returns the set cookie value if available after setting or null if cookie is not available
-  (which would also mean, that setting the cookie did not work, or, in case of removal, that the removal worked)
+    the cookie's value as read back after setting it; null if the browser refused it, or, for a
+  nullish value, if the removal worked
 </div>
 
 
@@ -359,9 +473,6 @@
     <dd>
         
 <span class="param-type">string</span>
-|
-
-<span class="param-type">null</span>
 
 
     </dd>
@@ -372,7 +483,14 @@
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>setCookie('mykittencookie', 'meow meow', {expires : 7, path : '/kittens', secure : true, samesite : 'strict'});</code></pre>
+    <pre class="prettyprint"><code>setCookie('consent', 'analytics; marketing', {expires : 30});
+//=> 'analytics; marketing'
+
+setCookie('session-hint', 'returning', {'max-age' : 3600, samesite : 'strict'});
+//=> 'returning'
+
+setCookie('consent', 'none', {samesite : 'sometimes'});
+//=> throws Error('Cookies:setCookie | samesite must be one of "strict", "lax", "none"')</code></pre>
 
 
 
@@ -398,7 +516,7 @@
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 17 2026 15:21:13 GMT+0000 (Coordinated Universal Time)
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 17 2026 19:43:13 GMT+0000 (Coordinated Universal Time)
 </footer>
 
 <script> prettyPrint(); </script>

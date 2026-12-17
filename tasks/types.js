@@ -12,7 +12,7 @@
  * MODULES_WITH_BROKEN_DECLARATIONS. That list holds the modules whose doc blocks still await their rework; a listed
  * module whose declaration compiles fails the build as well, so the list only shrinks.
  *
- * TypeScript 7.0 writes the types of `@typedef` and `@callback` blocks as bare `export type` lines and leaves their
+ * TypeScript 7 writes the types of `@typedef` and `@callback` blocks as bare `export type` lines and leaves their
  * doc blocks apart, so IDEs show the type without its description. Each such block is moved onto its type, along
  * with its lines in the declaration map. A type that already has a doc block of its own is left as it is, so nothing
  * doubles once TypeScript attaches the blocks itself; the build then reports none moved and the step can go.

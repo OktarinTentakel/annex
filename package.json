@@ -98,6 +98,7 @@
 		"check-types" : "tsc --project tsconfig.json"
 	},
 
+	"__comment_on_devdependencies" : "typescript is the 7.1 release candidate on purpose: JetBrains IDEs need 7.1 to use the project's TypeScript, so IDE and check-types agree; the ~ range takes the 7.1 releases as they come",
 	"devDependencies" : {
 		"@eslint/js" : "~10.0.1",
 		"@sinonjs/fake-timers" : "~15.5.0",
@@ -114,7 +115,7 @@
 		"jsdom" : "~31.3.0",
 		"tasuku" : "~2.3.0",
 		"terser" : "~5.51.4",
-		"typescript" : "~7.0.2",
+		"typescript" : "~7.1.1-rc",
 		"watcher" : "~2.3.1",
 		"yargs" : "~18.0.0"
 	}

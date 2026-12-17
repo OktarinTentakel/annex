@@ -79,9 +79,10 @@ Rules for Changes
 - **Readable interfaces, not typed sources:** the jsdoc makes the library's interfaces readable to TypeScript; the
   implementations are not typed throughout. Errors TypeScript reports inside function bodies (`checkJs`) are fixed
   only where the code contradicts its documented types.
-- **Function types for TypeScript 7:** it does not read the closure syntax (`{function(…):…}`) in `@property`, with
-  `?` in front or with `=` for optional parameters, and writes a declaration without the broken part instead. Give
-  such types a `@callback TypeDef_…` and use its name. A class is its own type: no interface typedef next to it.
+- **Function types for TypeScript 7:** TypeScript 7 does not parse the closure syntax (`{function(…):…}`) in any
+  tag and writes an unchecked `Function` or a broken declaration instead. Give such types a `@callback TypeDef_…`
+  and use its name, which also names the parameters in hovers; private helpers, whose callback type would be
+  exported, take `{Function}` and describe the signature. A class is its own type: no interface typedef next to it.
 - **Doc blocks are complete:** what and why, every parameter with type, optionality and default (defaults matching the
   code), what is thrown, what is returned, `@see` for related functions, examples that actually run.
 - **Every module stands alone:** no dependencies outside the library, no peer dependencies, no side effects on import.

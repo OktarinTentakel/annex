@@ -52,6 +52,9 @@ RUN_AS_HOST_USER := $(RUN) -u "$(HOST_UID):$(HOST_GID)" -e HOME=/tmp
 # npm's own record of the installed tree, the marker for "dependencies installed" (see HELPERS)
 DEPENDENCIES := node_modules/.package-lock.json
 
+# the host's platform in npm's terms (darwin-arm64, linux-x64, …), for TypeScript's native binary (see HELPERS)
+HOST_PLATFORM := $(shell uname -s | tr '[:upper:]' '[:lower:]')-$(shell uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')
+
 # colours only where the terminal supports them
 BOLD := $(shell tput bold 2>/dev/null)
 DIM := $(shell tput dim 2>/dev/null)
@@ -88,6 +91,7 @@ create: ## rebuilds the Docker image from scratch
 .PHONY: install
 install: ## installs dependencies exactly as the lock file says
 	$(RUN_AS_HOST_USER) $(SERVICE) npm ci
+	@$(MAKE) --no-print-directory add-host-typescript
 	@touch $(DEPENDENCIES)
 
 # skips releases younger than two days, so a broken or hijacked release has time to be caught and pulled before it
@@ -95,6 +99,7 @@ install: ## installs dependencies exactly as the lock file says
 .PHONY: upgrade
 upgrade: ## updates dependencies within their ranges to releases at least 48 hours old, refreshes the lock file
 	$(RUN_AS_HOST_USER) $(SERVICE) npm update --min-release-age=2
+	@$(MAKE) --no-print-directory add-host-typescript
 
 .PHONY: list-outdated
 list-outdated: ## lists dependencies with newer versions available
@@ -203,4 +208,23 @@ check-host-tools:
 # change without a dependency change would leave it older for good, and every later run would install again.
 $(DEPENDENCIES): package.json package-lock.json
 	$(RUN_AS_HOST_USER) $(SERVICE) npm install
+	@$(MAKE) --no-print-directory add-host-typescript
 	@touch $@
+
+# TypeScript 7 runs a native binary from a platform package, and npm installs only the container's, so an IDE on the
+# host could not start the project's TypeScript. This unpacks the host's package next to it, at the installed
+# TypeScript's version, unknown to npm: npm ci, install and update remove it, so every target running them calls
+# this. A host without such a package gets a warning, the container's TypeScript works regardless.
+.PHONY: add-host-typescript
+add-host-typescript:
+	@$(RUN_AS_HOST_USER) $(SERVICE) sh -c '\
+		package="@typescript/typescript-$(HOST_PLATFORM)"; \
+		target="$$PWD/node_modules/$$package"; \
+		if [ -d "$$target" ]; then exit 0; fi; \
+		version="$$(node -p "require(\"./node_modules/typescript/package.json\").version")"; \
+		cd /tmp \
+		&& archive="$$(npm pack --silent "$$package@$$version")" \
+		&& mkdir -p "$$target" \
+		&& tar -xzf "$$archive" -C "$$target" --strip-components=1 \
+		&& rm "$$archive" \
+		|| echo "no TypeScript binary for $(HOST_PLATFORM), the IDE needs its own TypeScript"'

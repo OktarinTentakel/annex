@@ -37,6 +37,9 @@
     <div class="container-overview">
     
         
+            <div class="description"><p>Reading, writing and removing the page's cookies through <code>document.cookie</code>, with names and values encoded, so any
+string survives the round trip.</p></div>
+        
 
         
 
@@ -70,7 +73,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cookies.js.html">cookies.js</a>, <a href="cookies.js.html#line5">line 5</a>
+        <a href="cookies.js.html">cookies.js</a>, <a href="cookies.js.html#line12">line 12</a>
     </li></ul></dd>
     
 
@@ -109,6 +112,12 @@
 
 
 
+
+<div class="description">
+    <p>The attributes a cookie is written with. Keys are compared in lower case (<code>sameSite</code> works too); keys naming
+nothing below are left out with a warning.</p>
+<p>Cookies set by JavaScript cannot be HttpOnly: browsers refuse them.</p>
+</div>
 
 
 
@@ -174,6 +183,8 @@
             
                 <td class="attributes">
                 
+                    &lt;optional><br>
+                
 
                 
                 </td>
@@ -187,7 +198,8 @@
                 </td>
             
 
-            <td class="description last"><p>expiry time of the cookie, either as a Date object or time in days</p></td>
+            <td class="description last"><p>when the cookie expires: a Date, or a number of days from now (fractions
+count, 0.5 is twelve hours); without expires and max-age, the cookie ends with the browser session</p></td>
         </tr>
 
     
@@ -209,6 +221,8 @@
             
                 <td class="attributes">
                 
+                    &lt;optional><br>
+                
 
                 
                     &lt;nullable><br>
@@ -224,7 +238,8 @@
                 </td>
             
 
-            <td class="description last"><p>max age of the cookie in seconds</p></td>
+            <td class="description last"><p>how many seconds the cookie lives, fractions dropped; wins over expires where
+both are set</p></td>
         </tr>
 
     
@@ -246,6 +261,8 @@
             
                 <td class="attributes">
                 
+                    &lt;optional><br>
+                
 
                 
                     &lt;nullable><br>
@@ -261,9 +278,48 @@
                 </td>
             
 
-            <td class="description last"><p>the cookie path, setting this to &quot;auto&quot; or an empty string defines auto-mode,
-which targets the current site path, which usually is the default, but we use '/' to set a cookie for whole site,
-this being the common use-case</p></td>
+            <td class="description last"><p>the path the cookie belongs to: &quot;/&quot; for the whole site; &quot;auto&quot; or &quot;&quot; for the
+browser's default, the directory of the current page</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>domain</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">string</span>
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+                    &lt;nullable><br>
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    null
+                
+                </td>
+            
+
+            <td class="description last"><p>the domain the cookie is sent to, its subdomains included; without one, only
+the current host gets it</p></td>
         </tr>
 
     
@@ -285,43 +341,7 @@ this being the common use-case</p></td>
             
                 <td class="attributes">
                 
-
-                
-                    &lt;nullable><br>
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    false
-                
-                </td>
-            
-
-            <td class="description last"><p>define if the cookie should only be transmitted via https
-(see: https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#restrict_access_to_cookies)</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>httponly</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">boolean</span>
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
+                    &lt;optional><br>
                 
 
                 
@@ -338,8 +358,8 @@ this being the common use-case</p></td>
                 </td>
             
 
-            <td class="description last"><p>define this, if cookie should only be sent to servers and not be accessible
-to JavaScript (see: https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#restrict_access_to_cookies)</p></td>
+            <td class="description last"><p>true to send the cookie over https only; true by default with samesite
+&quot;none&quot;, since browsers refuse such a cookie otherwise</p></td>
         </tr>
 
     
@@ -352,7 +372,13 @@ to JavaScript (see: https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#re
             <td class="type">
             
                 
-<span class="param-type">string</span>
+<span class="param-type">"strict"</span>
+|
+
+<span class="param-type">"lax"</span>
+|
+
+<span class="param-type">"none"</span>
 
 
             
@@ -360,6 +386,8 @@ to JavaScript (see: https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#re
 
             
                 <td class="attributes">
+                
+                    &lt;optional><br>
                 
 
                 
@@ -371,15 +399,13 @@ to JavaScript (see: https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#re
             
                 <td class="default">
                 
-                    null
+                    'lax'
                 
                 </td>
             
 
-            <td class="description last"><p>define if this cookie should be included in cross-site requests,
-may be either &quot;strict&quot; (will only ever transmit same-site),
-&quot;lax&quot; (usual browser default, transmits same-site and top-level GET)
-or &quot;none&quot; (no restrictions, will always be sent)</p></td>
+            <td class="description last"><p>when the cookie goes along with requests from other sites:
+&quot;strict&quot; never, &quot;lax&quot; with top-level navigations (the browsers' own default), &quot;none&quot; always</p></td>
         </tr>
 
     
@@ -418,12 +444,19 @@ or &quot;none&quot; (no restrictions, will always be sent)</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cookies.js.html">cookies.js</a>, <a href="cookies.js.html#line78">line 78</a>
+        <a href="cookies.js.html">cookies.js</a>, <a href="cookies.js.html#line332">line 332</a>
     </li></ul></dd>
     
 
     
 
+    
+    <dt class="tag-see">See:</dt>
+    <dd class="tag-see">
+        <ul>
+            <li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie">https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie</a></li>
+        </ul>
+    </dd>
     
 
     
@@ -454,7 +487,7 @@ or &quot;none&quot; (no restrictions, will always be sent)</p></td>
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 17 2026 15:21:13 GMT+0000 (Coordinated Universal Time)
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 17 2026 19:43:13 GMT+0000 (Coordinated Universal Time)
 </footer>
 
 <script> prettyPrint(); </script>

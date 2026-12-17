@@ -1,53 +1,79 @@
 // generated from source/cookies.js by `make build`, edit the doc blocks there, never this file
-/*!
- * Module Cookies
- */
+/**
+ * ~COOKIES~
+ *
+ * Reading, writing and removing the page's cookies through `document.cookie`, with names and values encoded, so any
+ * string survives the round trip.
+ *
+ * @file
+ **/
+/**
+ * The attributes a cookie is written with. Keys are compared in lower case (`sameSite` works too); keys naming
+ * nothing below are left out with a warning.
+ *
+ * Cookies set by JavaScript cannot be HttpOnly: browsers refuse them.
+ *
+ *
+ * @property {?Date|number} [expires=null] - when the cookie expires: a Date, or a number of days from now (fractions
+ *   count, 0.5 is twelve hours); without expires and max-age, the cookie ends with the browser session
+ * @property {?number} [max-age=null] - how many seconds the cookie lives, fractions dropped; wins over expires where
+ *   both are set
+ * @property {?string} [path='/'] - the path the cookie belongs to: "/" for the whole site; "auto" or "" for the
+ *   browser's default, the directory of the current page
+ * @property {?string} [domain=null] - the domain the cookie is sent to, its subdomains included; without one, only
+ *   the current host gets it
+ * @property {?boolean} [secure=false] - true to send the cookie over https only; true by default with samesite
+ *   "none", since browsers refuse such a cookie otherwise
+ * @property {?("strict"|"lax"|"none")} [samesite='lax'] - when the cookie goes along with requests from other sites:
+ *   "strict" never, "lax" with top-level navigations (the browsers' own default), "none" always
+ *
+ * @memberof Cookies
+ * @see https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie
+ **/
 export type TypeDef_CookieOptions = {
     /**
-     * =null - expiry time of the cookie, either as a Date object or time in days
+     * - when the cookie expires: a Date, or a number of days from now (fractions
+     * count, 0.5 is twelve hours); without expires and max-age, the cookie ends with the browser session
      */
-    expires: (Date | null) | number;
+    expires?: (Date | null) | number;
     /**
-     * =null - max age of the cookie in seconds
+     * - how many seconds the cookie lives, fractions dropped; wins over expires where
+     * both are set
      */
-    "max-age": number | null;
+    "max-age"?: number | null;
     /**
-     * ='/' - the cookie path, setting this to "auto" or an empty string defines auto-mode,
-     * which targets the current site path, which usually is the default, but we use '/' to set a cookie for whole site,
-     * this being the common use-case
+     * - the path the cookie belongs to: "/" for the whole site; "auto" or "" for the
+     * browser's default, the directory of the current page
      */
-    path: string | null;
+    path?: string | null;
     /**
-     * =false - define if the cookie should only be transmitted via https
-     * (see: https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#restrict_access_to_cookies)
+     * - the domain the cookie is sent to, its subdomains included; without one, only
+     * the current host gets it
      */
-    secure: boolean | null;
+    domain?: string | null;
     /**
-     * =false - define this, if cookie should only be sent to servers and not be accessible
-     * to JavaScript (see: https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#restrict_access_to_cookies)
+     * - true to send the cookie over https only; true by default with samesite
+     * "none", since browsers refuse such a cookie otherwise
      */
-    httponly: boolean | null;
+    secure?: boolean | null;
     /**
-     * =null - define if this cookie should be included in cross-site requests,
-     * may be either "strict" (will only ever transmit same-site),
-     * "lax" (usual browser default, transmits same-site and top-level GET)
-     * or "none" (no restrictions, will always be sent)
+     * - when the cookie goes along with requests from other sites:
+     * "strict" never, "lax" with top-level navigations (the browsers' own default), "none" always
      */
-    samesite: string | null;
+    samesite?: ("strict" | "lax" | "none") | null;
 };
 /**
  * @namespace Cookies:getCookie
- */
+ **/
 /**
- * Retrieves a cookie value by name.
+ * Reads a cookie's value by its name, decoded (percent-encoding and surrounding double quotes removed).
  *
- * Automatically decodes the value (assumes, that, if encoded, URL/percent encoding has been used).
+ * The name is trimmed. Of several cookies with the same name, set for different paths or domains, the first one
+ * the browser lists wins, which is the one with the most specific path.
  *
- * @param {?string|Array.<string>} [name=null] - the name of the cookie (or several names),
- *   if not set or an empty list, all available cookies are returned
- * @returns {string|null|Object.<string,string>} decoded value of the cookie, null, if no such cookie is available
- *   or a dictionary of found cookies if all or a list are being returned
- *   (if all or a list is requested and none are found, an empty object is returned)
+ * @param {string} name - the cookie's name
+ * @returns {?string} the cookie's value, null if there is no such cookie
+ * @throws {Error} if the name is missing or empty
  *
  * @memberof Cookies:getCookie
  * @alias getCookie
@@ -55,32 +81,28 @@ export type TypeDef_CookieOptions = {
  * @see setCookie
  * @see removeCookie
  * @example
- * getCookie('foobar')
- * //=> 'value'
+ * setCookie('language', 'de');
+ * getCookie('language');
+ * //=> 'de'
  *
- * getCookie(['foobar', 'boofar'])
- * //=> {foobar : 'value', boofar : 'value'}
- *
- * getCookie()
- * //=> all available cookies
- */
-export declare function getCookie(name?: (string | null) | Array<string>): string | null | Record<string, string>;
+ * getCookie('cart');
+ * //=> null
+ **/
+export declare function getCookie(name: string): string | null;
 /**
  * @namespace Cookies:getCookies
- */
+ **/
 /**
- * Retrieve cookie values by name.
+ * Reads several cookies at once, or all of them, as a dictionary of decoded values by name.
  *
- * If no name is provided, all available cookies are being returned.
+ * Pass the names as arguments or as one array; without names, or with an empty array, every cookie the page can
+ * see is returned. Names are trimmed; names without a cookie are missing from the result. Of several cookies with
+ * the same name, the first one the browser lists wins, as in `getCookie`. Cookies without a name are left out, and
+ * so are cookies whose name or value cannot be decoded, with a warning.
  *
- * Automatically decodes the values (assumes that, if encoded, URL/percent encoding has been used).
- *
- * You can provide names as an array or as comma-separated parameters.
- *
- * @param {...string} names - the names of the cookies to retrieve,
- *   if empty or not set, all available cookies are returned
- * @returns {Object.<string,string>} dictionary of named values of the cookies,
- *   will be empty if none of the cookies were available
+ * @param {...(string|Array<string>)} names - the cookies' names, none for all cookies
+ * @returns {Object<string, string>} the values of the found cookies by name, empty if none was found
+ * @throws {Error} if a name is missing or empty
  *
  * @memberof Cookies:getCookies
  * @alias getCookies
@@ -88,53 +110,74 @@ export declare function getCookie(name?: (string | null) | Array<string>): strin
  * @see setCookie
  * @see removeCookie
  * @example
- * getCookies(['foobar', 'boofar'])
- * //=> {foobar : 'value', boofar : 'value'}
+ * setCookie('language', 'de');
+ * setCookie('currency', 'EUR');
+ * getCookies('language', 'currency', 'cart');
+ * //=> {language : 'de', currency : 'EUR'}
  *
- * getCookies('foobar', 'boofar')
- * //=> {foobar : 'value', boofar : 'value'}
+ * getCookies(['language', 'currency']);
+ * //=> {language : 'de', currency : 'EUR'}
  *
- * getCookie()
- * //=> all available cookies
- */
-export declare function getCookies(...names: string[]): Record<string, string>;
+ * getCookies();
+ * //=> {language : 'de', currency : 'EUR'}
+ **/
+export declare function getCookies(...names: (string | Array<string>)[]): Record<string, string>;
 /**
  * @namespace Cookies:setCookie
- */
+ **/
 /**
- * Set a cookie value (if possible) by name.
+ * Sets a cookie, encoding its name and value, so any string can be stored and read back as it was.
  *
- * The value will automatically be encoded.
+ * The name is trimmed. Without options, the cookie belongs to the whole site (path "/"), is sent along with
+ * top-level navigations from other sites (samesite "lax") and ends with the browser session. A nullish value
+ * removes the cookie instead, as `removeCookie` does.
  *
- * If you set a cookie to a nullish value, the method will try to remove the cookie with the given options.
+ * Browsers silently refuse some cookies: one for a foreign domain, a secure one on a page served over http, one
+ * larger than about 4 KB. The returned value tells whether the cookie arrived.
  *
- * @param {string} name - the name of the cookie to set
- * @param {?string} [value=null] - the value of the cookie to set
- * @param {?TypeDef_CookieOptions} [options=null] - the cookie options to apply
- * @returns {string|null} returns the set cookie value if available after setting or null if cookie is not available
- *   (which would also mean, that setting the cookie did not work, or, in case of removal, that the removal worked)
+ * @param {string} name - the cookie's name
+ * @param {?string} [value=null] - the value to store, a value that is no string as its string; nullish removes the
+ *   cookie
+ * @param {?TypeDef_CookieOptions} [options=null] - the attributes to write the cookie with
+ * @returns {?string} the cookie's value as read back after setting it; null if the browser refused it, or, for a
+ *   nullish value, if the removal worked
+ * @throws {Error} if the name is missing or empty
+ * @throws {Error} if expires is neither a valid Date nor a finite number
+ * @throws {Error} if max-age is not a finite number
+ * @throws {Error} if samesite is none of "strict", "lax" and "none"
  *
  * @memberof Cookies:setCookie
  * @alias setCookie
  * @see getCookie
  * @see getCookies
  * @see removeCookie
- * @see https://developer.mozilla.org/en-US/docs/Web/API/Document/cookie#write_a_new_cookie
+ * @see https://developer.mozilla.org/en-US/docs/Web/API/Document/cookie
  * @example
- * setCookie('mykittencookie', 'meow meow', {expires : 7, path : '/kittens', secure : true, samesite : 'strict'});
- */
+ * setCookie('consent', 'analytics; marketing', {expires : 30});
+ * //=> 'analytics; marketing'
+ *
+ * setCookie('session-hint', 'returning', {'max-age' : 3600, samesite : 'strict'});
+ * //=> 'returning'
+ *
+ * setCookie('consent', 'none', {samesite : 'sometimes'});
+ * //=> throws Error('Cookies:setCookie | samesite must be one of "strict", "lax", "none"')
+ **/
 export declare function setCookie(name: string, value?: string | null, options?: TypeDef_CookieOptions | null): string | null;
 /**
  * @namespace Cookies:removeCookie
- */
+ **/
 /**
- * Removes a cookie (if possible) by name.
+ * Removes a cookie by writing it again as expired.
  *
- * @param {string} name - the name of the cookie to remove
- * @param {?TypeDef_CookieOptions} [options=null] - the cookie options to apply
- *   (needed for different paths/domains, for example)
- * @returns {boolean} true if cookie is not available anymore after removal, if this is false,
- *   cookie removal failed or another cookie of the same name is still available
+ * A cookie is only removed by options naming the path and domain it was set with: a cookie set with
+ * `{path : '/shop'}` needs `{path : '/shop'}` to be removed, too. Other options do not matter.
+ *
+ * @param {string} name - the cookie's name
+ * @param {?TypeDef_CookieOptions} [options=null] - the cookie's path and domain, as it was set
+ * @returns {boolean} true if no cookie of that name is visible anymore; false if the removal failed or another
+ *   cookie of the same name, set for another path or domain, is still there
+ * @throws {Error} if the name is missing or empty
+ * @throws {Error} if expires, max-age or samesite in the options have unusable values (see `setCookie`)
  *
  * @memberof Cookies:removeCookie
  * @alias removeCookie
@@ -142,7 +185,9 @@ export declare function setCookie(name: string, value?: string | null, options?:
  * @see getCookies
  * @see setCookie
  * @example
- * removeCookie('mykittencookie', {path : '/kittens'});
- */
+ * setCookie('last-search', 'kittens', {path : '/shop'});
+ * removeCookie('last-search', {path : '/shop'});
+ * //=> true
+ **/
 export declare function removeCookie(name: string, options?: TypeDef_CookieOptions | null): boolean;
 //# sourceMappingURL=cookies.d.ts.map

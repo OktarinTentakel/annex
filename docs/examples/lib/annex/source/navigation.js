@@ -12,10 +12,8 @@ const MODULE_NAME = 'Navigation';
 
 //###[ IMPORTS ]########################################################################################################
 
-import {warn} from './logging.js';
 import {hasValue, orDefault, isPlainObject, isArray, isWindow, isFunction, assert} from './basic.js';
 import {createNode} from './elements.js';
-import {browserSupportsHistoryManipulation} from './context.js';
 import {urlHref} from './urls.js';
 
 
@@ -317,8 +315,6 @@ export function reload(cached=true, postUsable=true){
 /**
  * Changes the current URL by using the history API (this means, we can only change to a path on the same origin).
  * Be aware that this replaces the current URL in the history _without_ any normal navigation or reload.
- * This method only works if the history API is supported by the browser, otherwise no navigation will occur
- * (but a warning will be shown in console).
  * For more details on the history API see:
  * https://developer.mozilla.org/en-US/docs/Web/API/History
  *
@@ -340,22 +336,18 @@ export function changeCurrentUrl(url=null, usePushState=false, state=null, title
 	usePushState = orDefault(usePushState, false, 'bool');
 	title = orDefault(title, '', 'str');
 
-	if ( browserSupportsHistoryManipulation() ) {
-		if( usePushState ){
-			window.history.pushState(state, title, url);
-		} else {
-			window.history.replaceState(state, title, url);
-		}
-
-		HISTORY.current = {
-			state,
-			title,
-			host : window.location.host,
-			path : window.location.pathname
-		};
+	if( usePushState ){
+		window.history.pushState(state, title, url);
 	} else {
-		warn(`${MODULE_NAME}:changeCurrentUrl | this browser does not support history api, skipping`);
+		window.history.replaceState(state, title, url);
 	}
+
+	HISTORY.current = {
+		state,
+		title,
+		host : window.location.host,
+		path : window.location.pathname
+	};
 }
 
 
@@ -365,7 +357,7 @@ export function changeCurrentUrl(url=null, usePushState=false, state=null, title
  */
 
 /**
- * Registers an onpopstate event if history API is available (does nothing and warns if not available).
+ * Registers an onpopstate event.
  * Takes a callback, which is provided with states as plain objects like: {state, title, host, path}.
  * Hint: do not rely on title, since that property may only be supported by browsers like Safari,
  * serialize everything important into state and use title as orientation only.
@@ -395,31 +387,27 @@ export function onHistoryChange(callback, clearOld=false, usePreviousState=false
 
 	assert(isFunction(callback), `${MODULE_NAME}:${__methodName__} | callback is no function`);
 
-	if ( browserSupportsHistoryManipulation() ) {
-		if( clearOld ){
-			HISTORY.popState.callbacks = [];
+	if( clearOld ){
+		HISTORY.popState.callbacks = [];
+	}
+
+	const statefulCallback = function(e, historyNew){
+		if( usePreviousState ){
+			callback(HISTORY.current, historyNew);
+		} else {
+			callback(historyNew);
 		}
+	};
 
-		const statefulCallback = function(e, historyNew){
-			if( usePreviousState ){
-				callback(HISTORY.current, historyNew);
-			} else {
-				callback(historyNew);
-			}
-		};
+	HISTORY.popState.callbacks.push({
+		original : callback,
+		stateful : statefulCallback
+	});
 
-		HISTORY.popState.callbacks.push({
-			original : callback,
-			stateful : statefulCallback
-		});
+	if( !HISTORY.popState.listening ){
+		HISTORY.popState.listening = true;
 
-		if( !HISTORY.popState.listening ){
-			HISTORY.popState.listening = true;
-
-			window.addEventListener('popstate',	HISTORY.popState.handler);
-		}
-	} else {
-		warn(`${MODULE_NAME}:${__methodName__} | this browser does not support history api, skipping`);
+		window.addEventListener('popstate',	HISTORY.popState.handler);
 	}
 }
 

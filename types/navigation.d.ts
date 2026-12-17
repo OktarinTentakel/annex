@@ -147,8 +147,6 @@ export declare function reload(cached?: boolean | null, postUsable?: boolean | n
 /**
  * Changes the current URL by using the history API (this means, we can only change to a path on the same origin).
  * Be aware that this replaces the current URL in the history _without_ any normal navigation or reload.
- * This method only works if the history API is supported by the browser, otherwise no navigation will occur
- * (but a warning will be shown in console).
  * For more details on the history API see:
  * https://developer.mozilla.org/en-US/docs/Web/API/History
  *
@@ -170,7 +168,7 @@ export declare function changeCurrentUrl(url?: (string | null) | URL, usePushSta
  * @namespace Navigation:onHistoryChange
  */
 /**
- * Registers an onpopstate event if history API is available (does nothing and warns if not available).
+ * Registers an onpopstate event.
  * Takes a callback, which is provided with states as plain objects like: {state, title, host, path}.
  * Hint: do not rely on title, since that property may only be supported by browsers like Safari,
  * serialize everything important into state and use title as orientation only.

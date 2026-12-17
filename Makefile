@@ -105,7 +105,7 @@ list-outdated: ## lists dependencies with newer versions available
 ###[ DEVELOPMENT ]######################################################################################################
 
 .PHONY: start
-start: $(DEPENDENCIES) ## serves docs/ with live rebuilds of dist/ and the reference (PORT=8443 if 443 is taken)
+start: $(DEPENDENCIES) ## serves docs/ with live rebuilds of dist/ and the reference (pass PORT=8443 when 443 is taken)
 	$(COMPOSE) up
 
 .PHONY: start-detached

@@ -77,3 +77,15 @@ Object.getOwnPropertyNames(window)
 		});
 	})
 ;
+
+// the window's event methods are inherited, not its own properties, so the loop above misses them; bound, since in
+// a browser globalThis is the window they act on
+(['addEventListener', 'removeEventListener', 'dispatchEvent'] as const)
+	.filter((name:string):boolean => !(name in globalThis))
+	.forEach((name:'addEventListener'|'removeEventListener'|'dispatchEvent'):void => {
+		Object.defineProperty(globalThis, name, {
+			configurable : true,
+			value : window[name].bind(window),
+		});
+	})
+;

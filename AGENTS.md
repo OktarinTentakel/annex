@@ -53,7 +53,7 @@ Everything that runs Node runs in Docker through `make`; `make` alone lists all 
 
 - **`make setup`:** a dev environment from scratch: hooks, image, dependencies, test run. Once per clone.
 - **`make start`:** serves `docs/` with live reload, rebuilding `dist/`, `types/` and the reference on every change
-  to `source/` (`PORT=8443` if 443 is taken; the certificate is self-signed).
+  to `source/` (pass `PORT=8443` when 443 is taken; the certificate is self-signed).
 - **`make build`, `make build-docs`:** `dist/` (with the examples' copies) and `types/`, the jsdoc reference.
 - **`make run-tests`:** the suite against `source/`, then `dist/`; `TOPIC=strings` for one module.
 - **`make lint`, `make check-types`:** ESLint, and TypeScript over the tests (and through them the declarations,

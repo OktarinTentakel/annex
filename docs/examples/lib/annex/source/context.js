@@ -1,11 +1,19 @@
-/*!
- * Module Context
- */
+/**
+ * ~CONTEXT~
+ *
+ * What the page runs in: the device and its input, the display, and the languages of the browser and the document.
+ *
+ * @file
+ **/
+
+
 
 /**
  * @namespace Context
- */
+ **/
 
+// every module names itself for its error messages; context throws none of its own, so the name is unused here
+// eslint-disable-next-line no-unused-vars
 const MODULE_NAME = 'Context';
 
 
@@ -15,130 +23,240 @@ const MODULE_NAME = 'Context';
 import {
 	hasValue,
 	isFunction,
-	isArray,
 	orDefault,
 	Observable,
 } from './basic.js';
-import {throttle} from './functions.js';
-import {reschedule} from './timers.js';
 
 
 
 //###[ DATA ]###########################################################################################################
 
-const INTERACTION_TYPE_DETECTION = {
-	touchHappening : false,
-	touchEndingTimer : null,
-	touchStartHandler(){
-		INTERACTION_TYPE_DETECTION.touchHappening = true;
-		if( CURRENT_INTERACTION_TYPE.getValue() !== 'touch' ){
-			CURRENT_INTERACTION_TYPE.setValue('touch');
-		}
+const
+	INTERACTION_TYPE_DETECTION = {
+		// pointer events report what really caused them, so the mouse events a touch device simulates after a tap,
+		// which are no pointer events, never reach the detection
+		eventNames : ['pointerdown', 'pointermove'],
+		interactionTypesByPointerType : {
+			mouse : 'pointer',
+			pen : 'pointer',
+			touch : 'touch',
+		},
+		// a safety margin on top: a mouse pointer event this soon after a touch is ignored, should an engine or an
+		// assistive tool report a simulated one as a mouse pointer; delays a real switch to a mouse by at most this
+		mouseAfterTouchGuardMs : 1000,
 	},
-	touchEndHandler(){
-		INTERACTION_TYPE_DETECTION.touchEndingTimer = reschedule(INTERACTION_TYPE_DETECTION.touchEndingTimer, 1032, () => {
-			INTERACTION_TYPE_DETECTION.touchHappening = false;
-		});
-	},
-	blurHandler(){
-		INTERACTION_TYPE_DETECTION.touchEndingTimer = reschedule(INTERACTION_TYPE_DETECTION.touchEndingTimer, 1032, () => {
-			INTERACTION_TYPE_DETECTION.touchHappening = false;
-		});
-	},
-	mouseMoveHandler : throttle(1000, function(){
-		if( (CURRENT_INTERACTION_TYPE.getValue('pointer')) && !INTERACTION_TYPE_DETECTION.touchHappening ){
-			CURRENT_INTERACTION_TYPE.setValue('pointer');
-		}
-	})
-};
-
-export let CURRENT_INTERACTION_TYPE;
+	APPLE_DEVICES_BY_FAMILY = {
+		iPad : 'ipad',
+		iPhone : 'iphone',
+		iPod : 'ipod',
+		Macintosh : 'mac',
+	}
+;
 
 
 
-//###[ EXPORTS ]########################################################################################################
+//###[ STATE ]##########################################################################################################
+
+let
+	/** @type {?Observable<TypeDef_InteractionType>} */
+	interactionTypeObservable = null,
+	lastTouchTimeStamp = -Infinity
+;
+
+
+
+//###[ HELPERS ]########################################################################################################
 
 /**
- * @namespace Context:browserSupportsHistoryManipulation
- */
+ * Guesses the interaction type before any input happened: touch if the device's primary pointer is coarse (a finger),
+ * pointer if it is fine (a mouse, a touchpad or a pen), so touchscreen laptops start as pointer. Without media queries,
+ * a device reporting touch points counts as touch.
+ *
+ * @returns {TypeDef_InteractionType} the guessed interaction type
+ * @private
+ **/
+function guessInteractionType(){
+	if( isFunction(globalThis.matchMedia) ){
+		return globalThis.matchMedia('(pointer: coarse)').matches ? 'touch' : 'pointer';
+	}
 
-/**
- * Detects if the browser supports history manipulation by checking the most common
- * methods for presence in the window history object.
- *
- * @returns {boolean} true if browser seems to support history manipulation
- *
- * @memberof Context:browserSupportsHistoryManipulation
- * @alias browserSupportsHistoryManipulation
- * @example
- * if( browserSupportsHistoryManipulation() ){
- *   window.history.replaceState(null, 'test', '/test');
- * }
- */
-export function browserSupportsHistoryManipulation(){
-	return hasValue(globalThis.history)
-		&& isFunction(globalThis.history.pushState)
-		&& isFunction(globalThis.history.replaceState)
+	return (('ontouchstart' in globalThis.document) && (globalThis.navigator.maxTouchPoints > 0))
+		? 'touch'
+		: 'pointer'
 	;
 }
 
 
 
 /**
- * @namespace Context:contextHasHighDpi
- */
+ * Sets the interaction type from a pointer event: touch for a finger, pointer for a mouse or a pen. Other pointer
+ * types leave it as it is, and so does a mouse within the guard time after the last touch.
+ *
+ * @param {PointerEvent} event - a pointerdown or pointermove event
+ * @private
+ **/
+function updateInteractionType(event){
+	const interactionType = INTERACTION_TYPE_DETECTION.interactionTypesByPointerType[event.pointerType];
+
+	if( !hasValue(interactionType) ) return;
+
+	if( interactionType === 'touch' ){
+		lastTouchTimeStamp = event.timeStamp;
+	} else if( (event.timeStamp - lastTouchTimeStamp) < INTERACTION_TYPE_DETECTION.mouseAfterTouchGuardMs ){
+		return;
+	}
+
+	interactionTypeObservable.setValue(interactionType);
+}
+
+
 
 /**
- * Checks if the context would benefit from high DPI graphics.
+ * Returns the Observable holding the interaction type, creating it on the first call with a guess and setting up the
+ * listeners that keep it up to date. They listen on the window in the capture phase, so no handler of the page can
+ * keep an event from them by stopping its propagation.
  *
- * @returns {boolean} true if the device has high DPI, false if not or browser does not support media queries
+ * @returns {Observable<TypeDef_InteractionType>} the module's interaction type Observable
+ * @private
+ **/
+function getInteractionTypeObservable(){
+	if( !hasValue(interactionTypeObservable) ){
+		interactionTypeObservable = new Observable(guessInteractionType());
+
+		INTERACTION_TYPE_DETECTION.eventNames.forEach(eventName => {
+			globalThis.addEventListener(eventName, updateInteractionType, {capture : true, passive : true});
+		});
+	}
+
+	return interactionTypeObservable;
+}
+
+
+
+/**
+ * Splits a language tag into its language and its country and writes it in the canonical form of BCP 47: language
+ * in lower case, script in title case, region in upper case, extensions left out. Underscores count as hyphens, as
+ * some systems write them (`en_us`). A tag that `Intl.Locale` rejects is split at its first hyphen instead.
  *
- * @memberof Context:contextHasHighDpi
- * @alias contextHasHighDpi
- * @example
- * if( contextHasHighDpi() ){
- *     document.querySelectorAll('img').forEach(img => {
- *         img.setAttribute('src', img.getAttribute('src').replace('.jpg', '@2x.jpg'));
- *     });
- * }
- */
-export function contextHasHighDpi(){
-	if( globalThis.matchMedia ){
-		return globalThis.matchMedia(
-			'only screen and (-webkit-min-device-pixel-ratio: 1.5),'
-			+'only screen and (-o-min-device-pixel-ratio: 3/2),'
-			+'only screen and (min--moz-device-pixel-ratio: 1.5),'
-			+'only screen and (min-device-pixel-ratio: 1.5),'
-			+'only screen and (min-resolution: 144dpi),'
-			+'only screen and (min-resolution: 1.5dppx)'
-		).matches;
-	} else {
-		return false;
+ * @param {*} tag - the language tag, e.g. "en-GB", "zh-Hant-TW" or "de"
+ * @returns {?{code : string, country : ?string, language : string}} the canonical tag as code, the region in lower
+ *   case as country (null without one) and the language in lower case; null for a missing or empty tag
+ * @private
+ **/
+function parseLanguageTag(tag){
+	if( !hasValue(tag) ) return null;
+
+	const normalizedTag = `${tag}`.trim().replaceAll('_', '-');
+
+	if( normalizedTag === '' ) return null;
+
+	try {
+		const locale = new Intl.Locale(normalizedTag);
+
+		return {
+			code : locale.baseName,
+			country : locale.region?.toLowerCase() ?? null,
+			language : locale.language,
+		};
+	} catch {
+		const
+			parts = normalizedTag.split('-'),
+			language = parts[0].toLowerCase(),
+			country = (hasValue(parts[1]) && (parts[1] !== '')) ? parts[1].toLowerCase() : null
+		;
+
+		return {
+			code : hasValue(country) ? `${language}-${country.toUpperCase()}` : language,
+			country,
+			language,
+		};
 	}
 }
 
 
 
 /**
- * @namespace Context:getBrowserScrollbarWidth
- */
+ * Builds the locale information of a language tag, using the fallback tag if the tag is missing or empty.
+ *
+ * @param {*} tag - the language tag to describe
+ * @param {*} fallbackTag - the language tag to use instead, if the first one is missing or empty
+ * @returns {TypeDef_LocaleInformation} the locale information, every field but isFallback null without any tag
+ * @private
+ **/
+function createLocaleInformation(tag, fallbackTag){
+	let
+		parsedTag = parseLanguageTag(tag),
+		isFallback = false
+	;
+
+	if( !hasValue(parsedTag) ){
+		parsedTag = parseLanguageTag(fallbackTag);
+		isFallback = hasValue(parsedTag);
+	}
+
+	return {
+		code : parsedTag?.code ?? null,
+		country : parsedTag?.country ?? null,
+		language : parsedTag?.language ?? null,
+		isFallback,
+	};
+}
+
+
+
+//###[ EXPORTS ]########################################################################################################
 
 /**
- * Returns the current context's scrollbar width. Returns 0 if the scrollbar is over the content.
- * There are edge cases in which we might want to calculate positions in respect to the
- * actual width of the scrollbar. For example, when working with elements with a "100vw" width.
+ * @namespace Context:contextHasHighDpi
+ **/
+
+/**
+ * Tells whether the display would show high DPI graphics sharper: whether it has at least 1.5 device pixels per
+ * CSS pixel.
  *
- * This method temporarily inserts three elements into the body while forcing the body to
- * actually show scrollbars, measuring the difference between "100vw" and "100%" on the body and
- * returns the result.
+ * @returns {boolean} true if the display has high DPI, false if not or if the browser does not support media queries
  *
- * @returns {number} the width of the body scrollbar in pixels
+ * @memberof Context:contextHasHighDpi
+ * @alias contextHasHighDpi
+ * @example
+ * if( contextHasHighDpi() ){
+ *     document.querySelectorAll('img[data-src-2x]').forEach(image => {
+ *         image.src = image.dataset.src2x;
+ *     });
+ * }
+ **/
+export function contextHasHighDpi(){
+	if( !isFunction(globalThis.matchMedia) ) return false;
+
+	return globalThis.matchMedia(
+		'only screen and (-webkit-min-device-pixel-ratio: 1.5),'
+		+'only screen and (min-resolution: 1.5dppx)'
+	).matches;
+}
+
+
+
+/**
+ * @namespace Context:getBrowserScrollbarWidth
+ **/
+
+/**
+ * Measures the width the browser's scrollbars take from the content, in pixels. It is 0 where scrollbars overlay the
+ * content, as on most touch devices and with macOS's default setting.
+ *
+ * Needed where an element's width is computed from the viewport: `100vw` includes the page's scrollbar, so an element
+ * that wide overflows the page by the scrollbar's width wherever the scrollbar takes space.
+ *
+ * The measurement briefly adds an invisible, scrolling box with a child to the body and returns how much narrower the
+ * child is than the box.
+ *
+ * @returns {number} the scrollbar width in pixels
  *
  * @memberof Context:getBrowserScrollbarWidth
  * @alias getBrowserScrollbarWidth
  * @example
- * foobarElement.style.width = `calc(100vw - ${getBrowserScrollbarWidth()}px)`;
- */
+ * banner.style.width = `calc(100vw - ${getBrowserScrollbarWidth()}px)`;
+ **/
 export function getBrowserScrollbarWidth(){
 	const sandbox = globalThis.document.createElement('div');
 	sandbox.style.visibility = 'hidden';
@@ -169,325 +287,261 @@ export function getBrowserScrollbarWidth(){
 
 
 /**
- * @namespace Context:detectInteractionType
- */
+ * How the user interacts with the page: "pointer" for a mouse, a touchpad or a pen, "touch" for a finger.
+ *
+ * @typedef {"pointer"|"touch"} TypeDef_InteractionType
+ *
+ * @memberof Context
+ **/
 
 /**
- * Try to figure out the current type of interaction between the user and the document.
- * This is determined by the input device and is currently limited to either "pointer" or "touch".
+ * @namespace Context:detectInteractionType
+ **/
+
+/**
+ * Tells how the user interacts with the page right now: "pointer" for a mouse, a touchpad or a pen, "touch" for a
+ * finger. Use observeInteractionType to be told about changes.
  *
- * On call, the function returns an educated guess about the fact what interaction type might be more
- * probable based on browser features and sets up event listeners to update Context module's CURRENT_INTERACTION_TYPE
- * observable (to which you may subscribe to be informed about updates) when the interaction type should change while
- * the page is being interacted with. In case a touch occurs, we determine touch interaction,
- * and on mousemove we determine pointer interaction. If you use this observable to set up a class on your document,
- * for example, you can even relatively safely handle dual devices like a surface book.
+ * The first call guesses from the device's primary input: touch if it is coarse, as on phones and tablets, pointer
+ * otherwise, so a touchscreen laptop starts as pointer. From then on, the input itself decides: a touch switches to
+ * "touch", a mouse moving or clicking to "pointer". This follows the pointer events' own report of what caused them,
+ * so the mouse events a touch device simulates after a tap never count as a mouse, and handlers of the page that stop
+ * an event's propagation do not hide it from the detection. A mouse within a second after the last touch is ignored as
+ * well, so a device with both, such as a convertible, switches to "pointer" at most a second after a touch.
  *
- * Hint: because touch devices also emit a single mousemove after touchend with a single touch, we have to block
- * mousemove detection for 1s after the last touchend. Therefore, it takes up to 1s after the last touch event until
- * we are able to detect the change to a pointer device.
- *
- * @param {boolean} [returnObservable=false] - if set to true, the call returns Context module's
- *   CURRENT_INTERACTION_TYPE observable
- * @returns {"pointer"|"touch"|Basic.Observable<"pointer"|"touch">} interaction type string "pointer" or "touch",
- *   or the CURRENT_INTERACTION_TYPE observable, have one of that strings as value
+ * @returns {TypeDef_InteractionType} the current interaction type
  *
  * @memberof Context:detectInteractionType
  * @alias detectInteractionType
+ * @see observeInteractionType
  * @example
- * let interactionTypeGuess = detectInteractionType();
- * detectInteractionType(true).subscribe(function(type){
- *     document.body.classList.toggle('touch', type === 'touch');
- * });
- */
-
-export function detectInteractionType(returnObservable=false){
-	returnObservable = orDefault(returnObservable, false, 'bool');
-
-	if( !hasValue(CURRENT_INTERACTION_TYPE) ){
-		CURRENT_INTERACTION_TYPE = new Observable('');
-		if(
-			('ontouchstart' in globalThis.document)
-			&& ('ontouchend' in globalThis.document)
-			&& (globalThis.navigator.maxTouchPoints > 0)
-		){
-			CURRENT_INTERACTION_TYPE.setValue('touch');
-		} else {
-			CURRENT_INTERACTION_TYPE.setValue('pointer');
-		}
-
-		globalThis.document.addEventListener('touchstart', INTERACTION_TYPE_DETECTION.touchStartHandler);
-		globalThis.document.addEventListener('touchend', INTERACTION_TYPE_DETECTION.touchEndHandler);
-		globalThis.addEventListener('blur', INTERACTION_TYPE_DETECTION.blurHandler);
-		globalThis.document.addEventListener('mousemove', INTERACTION_TYPE_DETECTION.mouseMoveHandler);
-	}
-
-	return returnObservable ? CURRENT_INTERACTION_TYPE : CURRENT_INTERACTION_TYPE.getValue();
+ * detectInteractionType()
+ * //=> 'pointer'
+ *
+ * if( detectInteractionType() === 'touch' ){
+ *     menu.classList.add('large-targets');
+ * }
+ **/
+export function detectInteractionType(){
+	return getInteractionTypeObservable().getValue();
 }
 
 
 
 /**
- * @namespace Context:detectAppleDevice
- */
+ * @namespace Context:observeInteractionType
+ **/
 
 /**
- * Try to determine if the execution context is an Apple device and if so: which type.
+ * Returns an Observable of how the user interacts with the page: "pointer" for a mouse, a touchpad or a pen, "touch"
+ * for a finger. Subscribe to it to react when the user switches, e.g. on a convertible.
  *
- * We use an escalating test starting with the user agent and then, as a fallback, checking the platform value
- * to determine the general device class (iPhone, iPad, iPod, Macintosh). If we get a Macintosh, we double-check
- * if the device might be a falsely reporting iPad with iPadOS13+.
+ * Every call returns the same Observable, so a subscription holds for the whole page. How the type is detected and
+ * when it changes is explained at detectInteractionType.
  *
- * You can hook up additional tests by providing an "additionalTest" function as a function parameter,
- * that function takes the evaluated device type at the end of the function and expects a new device type to be
- * returned. Using this, you can tap into the process and handle edge cases yourself.
+ * @returns {Observable<TypeDef_InteractionType>} the Observable of the current interaction type
  *
- * @param {?function(string):string} [additionalTest=null] - if set, is executed after determining the device type,
- *   takes the current device type as parameter, and is expected to return a new one; use this to add edge case tests
- *   to overwrite the result in certain conditions
- * @returns {"ipad"|"iphone"|"ipod"|"mac"} the detected device type
+ * @memberof Context:observeInteractionType
+ * @alias observeInteractionType
+ * @see detectInteractionType
+ * @example
+ * observeInteractionType().getValue()
+ * //=> 'pointer'
+ *
+ * observeInteractionType().subscribe(interactionType => {
+ *     document.body.classList.toggle('touch', interactionType === 'touch');
+ * });
+ **/
+export function observeInteractionType(){
+	return getInteractionTypeObservable();
+}
+
+
+
+/**
+ * The kind of Apple device: "ipad", "iphone", "ipod" or "mac".
+ *
+ * @typedef {"ipad"|"iphone"|"ipod"|"mac"} TypeDef_AppleDevice
+ *
+ * @memberof Context
+ **/
+
+/**
+ * An additional test for detectAppleDevice, getting the detected device and returning the one to report instead.
+ *
+ * @callback TypeDef_AppleDeviceTest
+ * @param {TypeDef_AppleDevice} appleDevice - the detected device
+ * @returns {?TypeDef_AppleDevice} the device to report, null for none
+ *
+ * @memberof Context
+ **/
+
+/**
+ * @namespace Context:detectAppleDevice
+ **/
+
+/**
+ * Tells whether the page runs on an Apple device and on which kind.
+ *
+ * The user agent decides; if it names no Apple device, the platform does. An iPad reports itself as a Mac since
+ * iPadOS 13, so a Mac with more than one touch point counts as an iPad.
+ *
+ * Where your own knowledge is better, e.g. for a device the user agent does not tell apart, pass a test of your
+ * own: it gets the detected device and returns the one to report. It runs only on Apple devices.
+ *
+ * @param {?TypeDef_AppleDeviceTest} [additionalTest=null] - a test getting the detected device and returning the one
+ *   to report instead
+ * @returns {?TypeDef_AppleDevice} the detected device, null if it is none of Apple's
  *
  * @memberof Context:detectAppleDevice
  * @alias detectAppleDevice
  * @example
- * const IS_IOS_DEVICE = ['iphone', 'ipod', 'ipad'].includes(detectAppleDevice());
- */
+ * detectAppleDevice()
+ * //=> null
+ *
+ * const isIos = ['iphone', 'ipod', 'ipad'].includes(detectAppleDevice());
+ **/
 export function detectAppleDevice(additionalTest=null){
-	let
-		family = /iPhone|iPad|iPod|Macintosh/.exec(globalThis.navigator.userAgent),
-		deviceType = null
+	const platformFamily = /^(iPhone|iPad|iPod|Mac)/.exec(globalThis.navigator.platform)?.[0] ?? null;
+
+	let family = /iPhone|iPad|iPod|Macintosh/.exec(globalThis.navigator.userAgent)?.[0]
+		?? ((platformFamily === 'Mac') ? 'Macintosh' : platformFamily)
 	;
 
-	if( Array.isArray(family) && (family.length > 0) ){
-		family = family[0];
-	} else {
-		family = /^(iPhone|iPad|iPod|Mac)/.exec(globalThis.navigator.platform);
+	if( !hasValue(family) ) return null;
 
-		if( Array.isArray(family) && (family.length > 0) ){
-			family = family[0];
-
-			if( family === 'Mac' ){
-				family = 'Macintosh';
-			}
-		} else {
-			family = null;
-		}
+	if( (family === 'Macintosh') && (globalThis.navigator.maxTouchPoints > 1) ){
+		family = 'iPad';
 	}
 
-	if( hasValue(family) ){
-		// If User-Agent reports Macintosh, double-check this against touchpoints, since the device might
-		// be a disguised iPad with i(Pad)Os13+
-		if(
-			(family === 'Macintosh')
-			&& (globalThis.navigator.maxTouchPoints > 1)
-		){
-			family = 'iPad';
-		}
+	const appleDevice = APPLE_DEVICES_BY_FAMILY[family];
 
-		switch( family ) {
-			case 'iPad':
-				deviceType = 'ipad';
-			break;
-			case 'iPhone':
-				deviceType = 'iphone';
-			break;
-			case 'iPod':
-				deviceType = 'ipod';
-			break;
-			case 'Macintosh':
-				deviceType = 'mac';
-			break;
-		}
-
-		if( isFunction(additionalTest) ){
-			deviceType = additionalTest(deviceType);
-		}
-	}
-
-	return deviceType;
+	return isFunction(additionalTest) ? additionalTest(appleDevice) : appleDevice;
 }
 
 
 
 /**
  * @namespace Context:getBrowserLanguage
- */
+ **/
 
 /**
- * Evaluates all available browser languages and tries to return the preferred one.
+ * Returns the browser's preferred language, as the user ranked them in the browser's settings.
  *
- * Since browsers could not agree on a uniform way to return language values yet, the returned language
- * will always be "lowercaselanguage-UPPERCASECOUNTRY" or just "lowercaselanguage", if we have no country.
+ * The language comes as a tag in its canonical form, whichever way the browser writes it: language in lower case,
+ * script in title case, region in upper case (`en-US`, `zh-Hant-TW`, `de`). Underscores count as hyphens.
  *
- * @param {?string} [fallbackLanguage=null] - fallback value to return if no language could be evaluated
- * @returns {string|null} the preferred browser language if available,
- *   null if no language can be detected and no fallback has been defined
+ * @param {?string} [fallbackLanguage=null] - the language tag to return if the browser reports none, written in the
+ *   canonical form as well
+ * @returns {?string} the preferred language, the fallback if there is none, null without either
  *
  * @memberof Context:getBrowserLanguage
  * @alias getBrowserLanguage
  * @see getBrowserLocale
  * @example
  * getBrowserLanguage()
- * //=> "en"
- */
+ * //=> 'en-US'
+ **/
 export function getBrowserLanguage(fallbackLanguage=null){
-	let language = null;
+	const browserLanguage = [
+		globalThis.navigator?.languages?.[0],
+		...['language', 'browserLanguage', 'userLanguage', 'systemLanguage'].map(key => globalThis.navigator?.[key]),
+	]
+		.map(language => parseLanguageTag(language))
+		.find(parsedTag => hasValue(parsedTag))
+	;
 
-	if( hasValue(globalThis.navigator.languages) ){
-		const browserLanguages = Array.from(globalThis.navigator.languages);
-		if( isArray(browserLanguages) && (browserLanguages.length > 0) ){
-			language = `${browserLanguages[0]}`;
-		}
-	}
-
-	if( !hasValue(language) ){
-		['language', 'browserLanguage', 'userLanguage', 'systemLanguage'].forEach(browserLanguagePropertyKey => {
-			if( !hasValue(language) ){
-				const browserLanguage = globalThis.navigator[browserLanguagePropertyKey];
-				language = hasValue(browserLanguage) ? `${browserLanguage}` : null;
-			}
-		});
-	}
-
-	if( !hasValue(language) && hasValue(fallbackLanguage) ){
-		language = `${fallbackLanguage}`;
-	}
-
-	const languageParts = language.split('-');
-	language = languageParts[0].toLowerCase().trim();
-	const country = languageParts?.[1]?.toUpperCase()?.trim();
-	language = hasValue(country) ? `${language}-${country}` : language;
-
-	return language;
+	return (browserLanguage ?? parseLanguageTag(fallbackLanguage))?.code ?? null;
 }
 
 
 
 /**
- * @namespace Context:getLocale
- */
-
-/**
+ * A locale, split up: what getLocale and getBrowserLocale return.
+ *
  * @typedef {Object} TypeDef_LocaleInformation
  *
- * @property {string} code - the lang value, can be a language or a full locale
- * @property {?string} country=null - the locale's lowercase country code, if there is one
- * @property {string} language - the locale's lowercase language code
- * @property {boolean} isFallback=false - true if the locale was determined by a fallback value
+ * @property {?string} code - the language tag in its canonical form, e.g. "en-GB", "zh-Hant-TW" or "de"; null if
+ *   there is none
+ * @property {?string} country - the tag's region in lower case, e.g. "gb"; null if the tag has none
+ * @property {?string} language - the tag's language in lower case, e.g. "en"; null if there is no tag
+ * @property {boolean} isFallback - true if the tag is the fallback passed in, since none was found
  *
  * @memberof Context
- */
+ **/
 
 /**
- * Evaluates the document's locale by having a look at the HTML element's lang-attribute.
+ * @namespace Context:getLocale
+ **/
+
+/**
+ * Returns the locale of the document or of a part of it, as the `lang` attribute states it.
  *
- * Since browsers could not agree on a uniform way to return locale values yet, the returned "code" will always be
- * "lowercaselanguage-UPPERCASECOUNTRY" (or just "lowercaselanguage", if we have no country), regardless of how the
- * browser returns the value, while "country" and "language" will always be lower case.
+ * An element without a `lang` attribute has the language of its closest ancestor with one, as in HTML. An empty
+ * attribute states that the language is unknown, so it counts as none, and the fallback applies.
  *
- * @param {?HTMLElement} [element=document.documentElement] - the element holding the lang-attribute to evaluate
- * @param {?string} [fallbackLanguage=null] - if defined, a fallback lang value if the element holds no lang information
- * @returns {TypeDef_LocaleInformation} the locale as an object, having the lang value as "code",
- *   the split-up parts in "country" (if available) and "language"
- *   and "isFallback" to tell us if the fallback had to be used
+ * The code comes in its canonical form, whichever way the attribute writes it: language in lower case, script in
+ * title case, region in upper case (`en-US`, `zh-Hant-TW`, `de`); country and language are lower case. Underscores
+ * count as hyphens.
+ *
+ * @param {?Element} [element=document.documentElement] - the element whose language to read
+ * @param {?string} [fallbackLanguage=null] - the language tag to use if neither the element nor an ancestor states one
+ * @returns {TypeDef_LocaleInformation} the locale as code, country and language, and whether it is the fallback
  *
  * @memberof Context:getLocale
  * @alias getLocale
  * @see TypeDef_LocaleInformation
- * @see Context.TypeDef_LocaleInformation
  * @see getBrowserLocale
- * @see https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/lang
+ * @see {@link https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/lang|lang on MDN}
  * @example
- * getLocale()
- * //=> {
- * //   code : 'en-GB',
- * //   country : 'gb',
- * //   language : 'en',
- * //   isFallback : false
- * // }
+ * document.documentElement.lang = 'en-GB';
  *
- * getLocale(document.querySelector('p'), 'en-US')
- * //=> {
- * //   code : 'en-US',
- * //   country : 'us',
- * //   language : 'en',
- * //   isFallback : true
- * // }
- */
+ * getLocale()
+ * //=> {code : 'en-GB', country : 'gb', language : 'en', isFallback : false}
+ *
+ * getLocale(document.body)
+ * //=> {code : 'en-GB', country : 'gb', language : 'en', isFallback : false}
+ *
+ * document.documentElement.lang = '';
+ *
+ * getLocale(document.body, 'en-US')
+ * //=> {code : 'en-US', country : 'us', language : 'en', isFallback : true}
+ **/
 export function getLocale(element=null, fallbackLanguage=null){
 	// document.documentElement not as function default to prevent errors in document-less context on import
 	element = orDefault(element, globalThis.document.documentElement);
 
-	const locale = {
-		code : null,
-		country : null,
-		language : null,
-		isFallback : false
-	};
+	const lang = isFunction(element?.closest)
+		? element.closest('[lang]')?.getAttribute('lang')
+		: null
+	;
 
-	let langAttr = isFunction(element.getAttribute) ?  element.getAttribute('lang') : null;
-	if( !hasValue(langAttr) && hasValue(fallbackLanguage) ){
-		langAttr = `${fallbackLanguage}`;
-		locale.isFallback = true;
-	}
-
-	if( hasValue(langAttr) ){
-		const localeParts = `${langAttr}`.split('-');
-		locale.country = localeParts?.[1]?.toLowerCase()?.trim() ?? null;
-		locale.language = localeParts[0].toLowerCase().trim();
-		locale.code = hasValue(locale.country)
-			? `${locale.language}-${locale.country.toUpperCase()}`
-			: locale.language
-		;
-	}
-
-	return locale;
+	return createLocaleInformation(lang, fallbackLanguage);
 }
 
 
 
 /**
  * @namespace Context:getBrowserLocale
- */
+ **/
 
 /**
- * Evaluates the browser's locale by having a look at the preferred browser language,
- * as reported by `getBrowserLanguage`.
+ * Returns the locale of the browser's preferred language, as getBrowserLanguage reports it.
  *
- * Since browsers could not agree on a uniform way to return locale values yet, the returned "code" will always be
- * "lowercaselanguage-UPPERCASECOUNTRY" (or just "lowercaselanguage", if we have no country), regardless of how the
- * browser returns the value, while "country" and "language" will always be lower case.
+ * The code comes in its canonical form, whichever way the browser writes it: language in lower case, script in
+ * title case, region in upper case (`en-US`, `zh-Hant-TW`, `de`); country and language are lower case.
  *
- * @param {?string} [fallbackLanguage=null] - if defined, a fallback lang value if browser reports no preferred language
- * @returns {TypeDef_LocaleInformation} the locale as an object, having the lang value as "code",
- *   the split-up parts in "country" (if available) and "language"
- *   and "isFallback" to tell us if the fallback had to be used
+ * @param {?string} [fallbackLanguage=null] - the language tag to use if the browser reports no language
+ * @returns {TypeDef_LocaleInformation} the locale as code, country and language, and whether it is the fallback
  *
  * @memberof Context:getBrowserLocale
  * @alias getBrowserLocale
  * @see TypeDef_LocaleInformation
- * @see Context.TypeDef_LocaleInformation
  * @see getBrowserLanguage
  * @example
  * getBrowserLocale()
- * //=> {
- * //   code : 'en-GB',
- * //   country : 'gb',
- * //   language : 'en',
- * //   isFallback : false
- * // }
- *
- * getBrowserLocale('en-US')
- * //=> {
- * //   code : 'en-US',
- * //   country : 'us',
- * //   language : 'en',
- * //   isFallback : true
- * // }
- */
+ * //=> {code : 'en-US', country : 'us', language : 'en', isFallback : false}
+ **/
 export function getBrowserLocale(fallbackLanguage=null){
-	return getLocale(
-		{getAttribute(){ return getBrowserLanguage(fallbackLanguage); }},
-		fallbackLanguage
-	);
+	return createLocaleInformation(getBrowserLanguage(), fallbackLanguage);
 }

@@ -1,10 +1,10 @@
 import type {ExecutionContext} from 'ava';
+import type {TypeDef_DeferredStatus, TypeDef_ObservableSubscription} from '#annex/basic.js';
 
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import test from 'ava';
 
-import type {TypeDef_DeferredStatus, TypeDef_ObservableSubscription} from '#annex/basic.js';
 // in the order of the module and its tests
 import {
 	assert,

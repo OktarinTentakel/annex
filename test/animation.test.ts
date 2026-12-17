@@ -1,11 +1,11 @@
 import type {ExecutionContext} from 'ava';
 import type {Clock} from '@sinonjs/fake-timers';
+import type {TypeDef_ClassChanges, TypeDef_EasingFunction} from '#annex/animation.js';
+import type {Deferred} from '#annex/basic.js';
 
 import test from 'ava';
 import FakeTimers from '@sinonjs/fake-timers';
 
-import type {Deferred} from '#annex/basic.js';
-import type {TypeDef_ClassChanges, TypeDef_EasingFunction} from '#annex/animation.js';
 // in the order of the module and its tests
 import {
 	EasingFunctions,

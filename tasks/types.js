@@ -61,7 +61,6 @@ const
 	TYPEDEF_TAG = /^\s*\*\s*@(?:typedef|callback)\s+(?:\{.*\}\s+)?(?<typeName>[\w$]+)\s*$/,
 	BASE64_DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',
 	MODULES_WITH_BROKEN_DECLARATIONS = [
-		'context.js',
 		'css.js',
 		'dates.js',
 		'elements.js',

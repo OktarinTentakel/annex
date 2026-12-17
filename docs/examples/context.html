@@ -37,14 +37,13 @@
 					infoMarkup = infoMarkup+'<tr><td>Page Locale</td><td>'+JSON.stringify(pageLocale)+'</td></tr>';
 					infoMarkup = infoMarkup+'<tr><td>Interaction Type</td><td>'+interactionType+'</td></tr>';
 					infoMarkup = infoMarkup+'<tr><td>Context Has High DPI</td><td>'+(_.contextHasHighDpi() ? 'yes' : 'no')+'</td></tr>';
-					infoMarkup = infoMarkup+'<tr><td>Browser Supports History Manipulation</td><td>'+(_.browserSupportsHistoryManipulation() ? 'yes' : 'no')+'</td></tr>';
 					infoMarkup = infoMarkup+'<tr><td>Browser Scrollbar Width</td><td>'+_.getBrowserScrollbarWidth()+'px'+'</td></tr>';
 					infoMarkup = infoMarkup+'<tr><td>Apple Device Type</td><td>'+(appleDevice ? appleDevice : 'not an apple device')+'</td></tr>';
 
 					context.innerHTML = infoMarkup;
 				};
 
-				_.detectInteractionType(true).subscribe(function(changedInteractionType){
+				_.observeInteractionType().subscribe(function(changedInteractionType){
 					interactionType = changedInteractionType;
 					fUpdateContext();
 				});

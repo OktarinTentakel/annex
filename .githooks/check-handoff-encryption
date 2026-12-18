@@ -50,7 +50,9 @@ if [ "$1" = '--staged' ]; then
 fi
 
 # a failing rev-list (e.g. an unknown revision) must fail the check, not pass it silently
-commits="$(git rev-list "$@" -- "$FILE")" || exit 2
+# --full-history, since history simplification skips the side of a merge that ends with the same blob, even if a
+# commit on that side holds plain text
+commits="$(git rev-list --full-history "$@" -- "$FILE")" || exit 2
 
 for commit in $commits; do
 	if git cat-file -e "$commit:$FILE" 2>/dev/null && ! is_encrypted "$commit:$FILE"; then

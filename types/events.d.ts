@@ -381,8 +381,8 @@ export declare function onSwipe(targets: EventTarget | Array<EventTarget>, direc
  * @param {EventTarget|Array<EventTarget>} targets - the target(s) to remove event handlers from
  * @param {?String} [direction=null] - the direction to remove => up/down/left/right, if empty, all directions are removed
  * @param {?Function} [handler=null] - a specific callback function to remove
- * @param {?Boolean} [tryNativeRemoval=false] - if a target is not part of the EVENT_MAP native removeEventListener is used as a fallback if this is true (handler needs to be set in that case)
  * @param {?String} [eventNameSpace='annex-swipe'] - event namespace to remove
+ * @param {?Boolean} [tryNativeRemoval=false] - if a target is not part of the EVENT_MAP native removeEventListener is used as a fallback if this is true (handler needs to be set in that case)
  * @throws error in case no targets are defined
  * @throws error in case unknown direction is defined
  * @throws error in case a defined handler is not a function
@@ -398,7 +398,7 @@ export declare function onSwipe(targets: EventTarget | Array<EventTarget>, direc
  * offSwipe(slider, 'left', fSpecialHandler, 'foobar-prev');
  * offSwipe(slider);
  */
-export declare function offSwipe(targets: EventTarget | Array<EventTarget>, direction?: string | null, handler?: Function | null, tryNativeRemoval?: boolean | null, eventNameSpace?: string | null): number;
+export declare function offSwipe(targets: EventTarget | Array<EventTarget>, direction?: string | null, handler?: Function | null, eventNameSpace?: string | null, tryNativeRemoval?: boolean | null): number;
 /**
  * @namespace Events:onDomReady
  */
@@ -438,6 +438,7 @@ export declare function onDomReady(callback: Function): void;
  * @param {String} messageType - the type/name the post message has to have, for the handler to get executed (will be checked using the key "type" in the message's payload)
  * @param {Function} handler - the handler to execute, if a post message, matching all conditions, is received
  * @throws error if target is not usable
+ * @throws error if origin is "null" or a URL without an origin of its own (file:, data:), which every sandboxed sender reports
  * @return a function, which, if executed, removes everything registered by the current call
  *
  * @memberof Events:onPostMessage
@@ -478,6 +479,7 @@ export declare function onPostMessage(target: Window | HTMLIFrameElement, origin
  * @param {?Function} [handler=null] - the handler to execute, if a post message, matching all conditions, is received
  * @param {?Boolean} [tryNativeRemoval=true] - if a target is not part of the POST_MESSAGE_MAP native removeEventListener is used as a fallback if this is true (handler needs to be set in that case)
  * @throws error if target is not usable
+ * @throws error if origin is "null" or a URL without an origin of its own (file:, data:), which every sandboxed sender reports
  * @return the number of actually removed handlers, that matched the conditions
  *
  * @memberof Events:offPostMessage

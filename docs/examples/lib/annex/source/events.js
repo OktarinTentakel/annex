@@ -706,21 +706,35 @@ function resolvePostMessageTarget(target, method){
 
 
 
-/*
+/**
  * Reduces a given origin to the form browsers report in a message event's origin: scheme, host and port, without
  * path or trailing slash, so "https://foobar.com/" and "https://foobar.com/path" both become "https://foobar.com".
- * The wildcard "*" stays as it is, and so does anything that is no parsable URL, which then simply never matches.
+ * The wildcard "*" stays as it is, and so does any other value that is no parsable URL, which then never matches.
+ * "null" itself, and a URL without an origin of its own (file:, data:, blob: of those), are refused: browsers report
+ * such senders, and every sandboxed iframe, as "null", so accepting it would accept them all.
  *
+ * @param {?string} origin - the origin as given
+ * @param {string} methodName - the public function's name, for error messages
+ * @returns {?string} the origin as browsers report it
+ * @throws {Error} if the origin is "null" or a URL without an origin of its own
  * @private
- */
-function normalizePostMessageOrigin(origin){
+ **/
+function normalizePostMessageOrigin(origin, methodName){
 	if( !hasValue(origin) || (origin === '*') ) return origin;
 
+	let normalizedOrigin;
 	try {
-		return new globalThis.URL(origin).origin;
+		normalizedOrigin = new globalThis.URL(origin).origin;
 	} catch {
-		return origin;
+		normalizedOrigin = origin;
 	}
+
+	assert(
+		normalizedOrigin !== 'null',
+		`${MODULE_NAME}:${methodName} | origin "${origin}" has no origin of its own, which would match any sandboxed sender`
+	);
+
+	return normalizedOrigin;
 }
 
 
@@ -1532,8 +1546,8 @@ export function onSwipe(targets, direction, handler, dimensionFactor=0.2, hasToB
  * @param {EventTarget|Array<EventTarget>} targets - the target(s) to remove event handlers from
  * @param {?String} [direction=null] - the direction to remove => up/down/left/right, if empty, all directions are removed
  * @param {?Function} [handler=null] - a specific callback function to remove
- * @param {?Boolean} [tryNativeRemoval=false] - if a target is not part of the EVENT_MAP native removeEventListener is used as a fallback if this is true (handler needs to be set in that case)
  * @param {?String} [eventNameSpace='annex-swipe'] - event namespace to remove
+ * @param {?Boolean} [tryNativeRemoval=false] - if a target is not part of the EVENT_MAP native removeEventListener is used as a fallback if this is true (handler needs to be set in that case)
  * @throws error in case no targets are defined
  * @throws error in case unknown direction is defined
  * @throws error in case a defined handler is not a function
@@ -1549,7 +1563,7 @@ export function onSwipe(targets, direction, handler, dimensionFactor=0.2, hasToB
  * offSwipe(slider, 'left', fSpecialHandler, 'foobar-prev');
  * offSwipe(slider);
  */
-export function offSwipe(targets, direction=null, handler=null, tryNativeRemoval=false, eventNameSpace='annex-swipe'){
+export function offSwipe(targets, direction=null, handler=null, eventNameSpace='annex-swipe', tryNativeRemoval=false){
 	const __methodName__ = 'offSwipe';
 
 	direction = orDefault(direction, '', 'str');
@@ -1639,6 +1653,7 @@ export function onDomReady(callback){
  * @param {String} messageType - the type/name the post message has to have, for the handler to get executed (will be checked using the key "type" in the message's payload)
  * @param {Function} handler - the handler to execute, if a post message, matching all conditions, is received
  * @throws error if target is not usable
+ * @throws error if origin is "null" or a URL without an origin of its own (file:, data:), which every sandboxed sender reports
  * @return a function, which, if executed, removes everything registered by the current call
  *
  * @memberof Events:onPostMessage
@@ -1655,7 +1670,7 @@ export function onPostMessage(target, origin, messageType, handler){
 	const __methodName__ = 'onPostMessage';
 
 	target = resolvePostMessageTarget(target, __methodName__);
-	origin = normalizePostMessageOrigin(orDefault(origin, '*', 'str'));
+	origin = normalizePostMessageOrigin(orDefault(origin, '*', 'str'), __methodName__);
 	messageType = `${messageType}`;
 
 	assert(isFunction(handler), `${MODULE_NAME}:${__methodName__} | handler is not a function`);
@@ -1705,6 +1720,7 @@ export function onPostMessage(target, origin, messageType, handler){
  * @param {?Function} [handler=null] - the handler to execute, if a post message, matching all conditions, is received
  * @param {?Boolean} [tryNativeRemoval=true] - if a target is not part of the POST_MESSAGE_MAP native removeEventListener is used as a fallback if this is true (handler needs to be set in that case)
  * @throws error if target is not usable
+ * @throws error if origin is "null" or a URL without an origin of its own (file:, data:), which every sandboxed sender reports
  * @return the number of actually removed handlers, that matched the conditions
  *
  * @memberof Events:offPostMessage
@@ -1720,7 +1736,7 @@ export function offPostMessage(target, origin=null, messageType=null, handler=nu
 	const __methodName__ = 'offPostMessage';
 
 	target = resolvePostMessageTarget(target, __methodName__);
-	origin = normalizePostMessageOrigin(orDefault(origin, null, 'str'));
+	origin = normalizePostMessageOrigin(orDefault(origin, null, 'str'), __methodName__);
 	messageType = orDefault(messageType, null, 'str');
 	tryNativeRemoval = orDefault(tryNativeRemoval, true, 'bool');
 

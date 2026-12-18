@@ -88,6 +88,11 @@ Rules for Changes
 - **Every module stands alone:** no dependencies outside the library, no peer dependencies, no side effects on import.
 - **Globals through `globalThis`:** ESLint knows only a few read-only globals for `source/` on purpose, so every other
   one (`window`, `document`, …) shows as `no-undef` and marks a place to move to `globalThis`. Never widen that list.
+- **The library's own helpers first:** use what annex already has (`isInt`, `isNaN` from basic, `pad` from strings,
+  …) instead of the platform's equivalent or a private copy; where a module needs something general that annex
+  lacks, add it to the fitting module as a public, documented and tested function.
+- **Class members in order:** static constants; public, protected (`_`, meant for subclasses) and private (`#`)
+  properties; the constructor; getters and setters; public, protected and private methods.
 - **Errors are loud and named:** `Module:function | what went wrong`, built from `MODULE_NAME` and `__methodName__`.
 - **Tests come with every change** to `source/`: normal use, edge cases, expected failures. Tests are read and edited
   by humans, so keep them plain and structured. Coverage never shrinks.

@@ -1826,14 +1826,15 @@ export function round(value, precision=0){
 
 	if( !Number.isFinite(value) ) return value;
 
-	// shifting the exponent in the notation, since multiplying by a power of ten adds floating point errors
-	const shiftDecimals = (number, places) => {
-		const [mantissa, exponent='0'] = `${number}`.split('e');
-		return Number(`${mantissa}e${Number(exponent) + places}`);
-	};
-
-	// rounding the absolute value, since Math.round rounds halves up, toward positive infinity
-	const rounded = Math.sign(value) * Math.round(shiftDecimals(Math.abs(value), precision));
+	const
+		// shifting the exponent in the notation, since multiplying by a power of ten adds floating point errors
+		shiftDecimals = (number, places) => {
+			const [mantissa, exponent='0'] = `${number}`.split('e');
+			return Number(`${mantissa}e${Number(exponent) + places}`);
+		},
+		// rounding the absolute value, since Math.round rounds halves up, toward positive infinity
+		rounded = Math.sign(value) * Math.round(shiftDecimals(Math.abs(value), precision))
+	;
 
 	return shiftDecimals(rounded, -precision);
 }

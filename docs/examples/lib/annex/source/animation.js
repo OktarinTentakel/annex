@@ -405,6 +405,11 @@ export function transition(element, classChanges=null, styleChanges=null, reject
 	assert(isPlainObject(classChanges), `${MODULE_NAME}:${__methodName__} | classChanges is not a plain object`);
 	assert(isPlainObject(styleChanges), `${MODULE_NAME}:${__methodName__} | styleChanges is not a plain object`);
 
+	// before the interruption, so styles that applyStyles refuses leave the running transition as it is
+	if( !isEmpty(styleChanges) ){
+		applyStyles(element, copyTransitionToVendorProperties(styleChanges));
+	}
+
 	interruptRunningTransition(element);
 
 	// registered before anything waits, so a call that follows within the same frame interrupts this one; every
@@ -417,10 +422,6 @@ export function transition(element, classChanges=null, styleChanges=null, reject
 	RUNNING_TRANSITIONS.set(element, runningTransition);
 
 	const fIsStillRunning = () => RUNNING_TRANSITIONS.get(element) === runningTransition;
-
-	if( !isEmpty(styleChanges) ){
-		applyStyles(element, copyTransitionToVendorProperties(styleChanges));
-	}
 
 	changeClasses(element, classChanges.remove, 'remove');
 	changeClasses(element, classChanges.add, 'add');

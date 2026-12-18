@@ -263,27 +263,28 @@ export function generateRange(from, to, step=1){
 		`${MODULE_NAME}:${__methodName__} | "step" must be a positive finite number`
 	);
 
-	const generatesCharacters = !isNumber(from) || !isNumber(to);
+	const
+		generatesCharacters = !isNumber(from) || !isNumber(to),
+		// a number as it is, a string as the code point of its first character
+		toRangeValue = (value, name) => {
+			if( isNumber(value) ){
+				assert(Number.isFinite(value), `${MODULE_NAME}:${__methodName__} | "${name}" must be finite`);
+				assert(
+					!generatesCharacters || ((value >= 0) && (value <= 0x10FFFF)),
+					`${MODULE_NAME}:${__methodName__} | "${name}" is no valid character code`
+				);
 
-	// a number as it is, a string as the code point of its first character
-	const toRangeValue = (value, name) => {
-		if( isNumber(value) ){
-			assert(Number.isFinite(value), `${MODULE_NAME}:${__methodName__} | "${name}" must be finite`);
+				return value;
+			}
+
 			assert(
-				!generatesCharacters || ((value >= 0) && (value <= 0x10FFFF)),
-				`${MODULE_NAME}:${__methodName__} | "${name}" is no valid character code`
+				isString(value) && (value !== ''),
+				`${MODULE_NAME}:${__methodName__} | "${name}" must be a number or a non-empty string`
 			);
 
-			return value;
+			return value.codePointAt(0);
 		}
-
-		assert(
-			isString(value) && (value !== ''),
-			`${MODULE_NAME}:${__methodName__} | "${name}" must be a number or a non-empty string`
-		);
-
-		return value.codePointAt(0);
-	};
+	;
 
 	from = toRangeValue(from, 'from');
 	to = toRangeValue(to, 'to');

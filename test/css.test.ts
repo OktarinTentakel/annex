@@ -70,6 +70,14 @@ test('applyStyles', (ava:ExecutionContext):void => {
 	});
 	ava.is(dialog.style.getPropertyValue('--panelGap'), '4px');
 
+	// other names in any case become lower case, as in a style attribute
+	ava.deepEqual(applyStyles(dialog, {Color : 'red', 'Background-Color' : 'blue', OUTLINE : 'none'}), {
+		color : 'red',
+		'background-color' : 'blue',
+		outline : 'none',
+	});
+	ava.is(dialog.style.getPropertyValue('background-color'), 'blue');
+
 	// counts and factors stay bare numbers, 0 is always "0"
 	ava.deepEqual(
 		applyStyles(dialog, {zIndex : 100, opacity : 0.5, flex : 1, lineHeight : 1.5, 'tab-size' : 4, margin : 0}),
@@ -304,8 +312,10 @@ test('remByPx', (ava:ExecutionContext):void => {
 		ava.is(remByPx(40, 'html'), '2rem');
 
 		// a selector or an element, with the font size it is rendered with
-		const teaser:HTMLElement = createElement('p', 'teaser');
-		const emphasis:HTMLElement = document.createElement('em');
+		const
+			teaser:HTMLElement = createElement('p', 'teaser'),
+			emphasis:HTMLElement = document.createElement('em')
+		;
 		teaser.append(emphasis);
 
 		ava.is(remByPx(40, '.teaser'), '4rem');

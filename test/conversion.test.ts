@@ -148,7 +148,10 @@ test('toBaseX', (ava:ExecutionContext):void => {
 		message : 'Conversion:toBaseX | alphabet not usable, must have between two and 64 chars',
 	});
 	ava.throws(():void => { toBaseX(66, 'a{b'); }, {
-		message : 'Conversion:toBaseX | invalid alphabet, must not contain "{" or "}"',
+		message : 'Conversion:toBaseX | invalid alphabet, must not contain "{", "}" or "-"',
+	});
+	ava.throws(():void => { toBaseX(12, 'abc-'); }, {
+		message : 'Conversion:toBaseX | invalid alphabet, must not contain "{", "}" or "-"',
 	});
 	ava.throws(():void => { toBaseX(LONG_TEXT, 2, false, true); }, {
 		message : 'Conversion:toBaseX | alphabet not usable for chunks, less than 3 chars',

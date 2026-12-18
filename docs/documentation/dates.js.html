@@ -26,13 +26,20 @@
     
     <section>
         <article>
-            <pre class="prettyprint source linenums"><code>/*!
- * Module Dates
- */
+            <pre class="prettyprint source linenums"><code>/**
+ * ~DATES~
+ *
+ * Dates formatted for people, and SaneDate, a date that refuses to roll over silently: it reads and writes ISO
+ * strings, works in local time or UTC, moves by calendar units and throws instead of guessing.
+ *
+ * @file
+ **/
+
+
 
 /**
  * @namespace Dates
- */
+ **/
 
 const MODULE_NAME = 'Dates';
 
@@ -41,249 +48,558 @@ const MODULE_NAME = 'Dates';
 //###[ IMPORTS ]########################################################################################################
 
 import {
-	hasValue,
 	assert,
-	orDefault,
-	isArray,
+	hasValue,
 	isDate,
-	isString,
-	isNumber,
+	isFunction,
 	isInt,
 	isNaN,
+	isNumber,
 	isObject,
 	isPlainObject,
-	isFunction,
+	isString,
+	orDefault,
 } from './basic.js';
-
 import {pad} from './strings.js';
 
 
 
 //###[ DATA ]###########################################################################################################
 
-const DATE_PART_SETTERS_AND_GETTERS = {
-	local : {
-		year : {
-			setter : 'setFullYear',
-			getter : 'getFullYear'
-		},
-		month : {
-			setter : 'setMonth',
-			getter : 'getMonth',
-		},
-		date : {
-			setter : 'setDate',
-			getter : 'getDate',
-		},
-		hours : {
-			setter : 'setHours',
-			getter : 'getHours',
-		},
-		minutes : {
-			setter : 'setMinutes',
-			getter : 'getMinutes',
-		},
-		seconds : {
-			setter : 'setSeconds',
-			getter : 'getSeconds',
-		},
-		milliseconds : {
-			setter : 'setMilliseconds',
-			getter : 'getMilliseconds',
-		},
+const
+	// the parts of a SaneDate in order of size, with their range and the Date methods reading and writing them
+	DATE_PARTS = {
+		year : {min : 0, max : 9999, local : 'FullYear', utc : 'UTCFullYear'},
+		month : {min : 1, max : 12, local : 'Month', utc : 'UTCMonth'},
+		date : {min : 1, max : 31, local : 'Date', utc : 'UTCDate'},
+		hours : {min : 0, max : 23, local : 'Hours', utc : 'UTCHours'},
+		minutes : {min : 0, max : 59, local : 'Minutes', utc : 'UTCMinutes'},
+		seconds : {min : 0, max : 59, local : 'Seconds', utc : 'UTCSeconds'},
+		milliseconds : {min : 0, max : 999, local : 'Milliseconds', utc : 'UTCMilliseconds'},
 	},
-	utc : {
-		year : {
-			setter : 'setUTCFullYear',
-			getter : 'getUTCFullYear',
-		},
-		month : {
-			setter : 'setUTCMonth',
-			getter : 'getUTCMonth',
-		},
-		date : {
-			setter : 'setUTCDate',
-			getter : 'getUTCDate',
-		},
-		hours : {
-			setter : 'setUTCHours',
-			getter : 'getUTCHours',
-		},
-		minutes : {
-			setter : 'setUTCMinutes',
-			getter : 'getUTCMinutes',
-		},
-		seconds : {
-			setter : 'setUTCSeconds',
-			getter : 'getUTCSeconds',
-		},
-		milliseconds : {
-			setter : 'setUTCMilliseconds',
-			getter : 'getUTCMilliseconds',
-		},
+	// the units SaneDate moves by, in the order a move applies them; the calendar ones keep the time of day
+	MOVE_UNITS = {
+		years : {isCalendarUnit : true},
+		months : {isCalendarUnit : true},
+		days : {isCalendarUnit : true},
+		hours : {ms : 60 * 60 * 1000},
+		minutes : {ms : 60 * 1000},
+		seconds : {ms : 1000},
+		milliseconds : {ms : 1},
+	},
+	// the units getDelta splits a time span into, largest first
+	DELTA_UNITS = {
+		days : 24 * 60 * 60 * 1000,
+		hours : 60 * 60 * 1000,
+		minutes : 60 * 1000,
+		seconds : 1000,
+		milliseconds : 1,
+	},
+	FORMAT_STYLES = ['full', 'long', 'medium', 'short'],
+	FORMAT_TYPES = ['datetime', 'date', 'time'],
+	// in the order of Date#getDay
+	WEEK_DAY_NAMES = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+	// a custom format's tokens, longest first, so "YYYY" is never read as two "YY"; text in brackets stays literal
+	FORMAT_TOKEN_REX = /\[([^\]]*)\]|YYYY|YY|MM|M|DD|D|HH|H|hh|h|mm|m|ss|s|SSS|ZZ|Z|A|a/g,
+	// forgiving ISO: "2016-04-07T13:37:00.123+02:00", "2016-4-7 13:37", "1-2-3 4:5:6.7", "1999T23-2"
+	ISO_STRING_REX = new RegExp(
+		'^\\s*(\\d{1,4})(?:-(\\d{1,2})(?:-(\\d{1,2}))?)?'
+		+ '(?:[T\\s](\\d{1,2})(?::(\\d{1,2})(?::(\\d{1,2})(?:[.,](\\d+))?)?)?\\s*(Z|[+-]\\d{1,2}(?::?\\d{2})?)?)?\\s*$',
+		'i'
+	)
+;
+
+
+
+//###[ HELPERS ]########################################################################################################
+
+/**
+ * Returns the start of error messages of SaneDate's members.
+ *
+ * @param {string} methodName - the member's name
+ * @returns {string} the prefix, such as "Dates:SaneDate.move"
+ * @private
+ **/
+function saneDateErrorPrefix(methodName){
+	return `${MODULE_NAME}:SaneDate.${methodName}`;
+}
+
+
+
+/**
+ * Returns a Date's local offset from UTC in minutes, signed as ISO strings write it: positive east of UTC, so
+ * +09:30 is 570. Date's own getTimezoneOffset counts the other way round (UTC minus local time, -570).
+ *
+ * @param {Date} date - the date, whose moment decides between standard and daylight saving time
+ * @returns {number} the offset in minutes, positive east of UTC
+ * @private
+ **/
+function getOffsetMinutes(date){
+	return -date.getTimezoneOffset();
+}
+
+
+
+/**
+ * Formats an offset from UTC in minutes as `+HH:mm`, or `+HHmm` without the colon.
+ *
+ * @param {number} offsetMinutes - the offset, positive east of UTC
+ * @param {boolean} withColon - true for `+HH:mm`
+ * @returns {string} the formatted offset
+ * @private
+ **/
+function formatOffset(offsetMinutes, withColon){
+	// historical local mean times have offsets in seconds, which ISO strings cannot write
+	const absoluteMinutes = Math.round(Math.abs(offsetMinutes));
+
+	return `${(offsetMinutes &lt; 0) ? '-' : '+'}${pad(Math.floor(absoluteMinutes / 60), '0', 2)}${
+		withColon ? ':' : ''
+	}${pad(absoluteMinutes % 60, '0', 2)}`;
+}
+
+
+
+/**
+ * Reads the parts of a Date in local time or UTC.
+ *
+ * @param {Date} date - the date to read
+ * @param {boolean} utc - true to read UTC parts
+ * @returns {Object&lt;string, number>} year, month (1 to 12), date, hours, minutes, seconds and milliseconds
+ * @private
+ **/
+function getDateParts(date, utc){
+	return Object.fromEntries(Object.entries(DATE_PARTS).map(([part, definition]) => {
+		const value = date[`get${utc ? definition.utc : definition.local}`]();
+
+		return [part, (part === 'month') ? value + 1 : value];
+	}));
+}
+
+
+
+/**
+ * Reads the parts of a Date in a time zone, with that zone's offset from UTC at that moment.
+ *
+ * @param {Date} date - the date to read
+ * @param {?string} timeZone - an IANA time zone such as "Europe/Berlin", "UTC", or null for local time
+ * @returns {Object&lt;string, number>} the parts as getDateParts returns them, plus offsetMinutes, positive east of UTC
+ * @throws {RangeError} if the time zone is unknown
+ * @private
+ **/
+function getZonedDateParts(date, timeZone){
+	if( !hasValue(timeZone) ) return {...getDateParts(date, false), offsetMinutes : getOffsetMinutes(date)};
+	if( timeZone.toUpperCase() === 'UTC' ) return {...getDateParts(date, true), offsetMinutes : 0};
+
+	const zonedParts = Object.fromEntries(
+		new Intl.DateTimeFormat('en-US', {
+			timeZone,
+			hourCycle : 'h23',
+			era : 'short',
+			year : 'numeric',
+			month : 'numeric',
+			day : 'numeric',
+			hour : 'numeric',
+			minute : 'numeric',
+			second : 'numeric',
+		})
+			.formatToParts(date)
+			.filter(part => part.type !== 'literal')
+			.map(part => [part.type, (part.type === 'era') ? part.value : parseInt(part.value, 10)])
+	);
+
+	const parts = {
+		// the Gregorian calendar has no year 0: Intl writes it as 1 BC, ISO years count it as 0
+		year : (zonedParts.era === 'BC') ? (1 - zonedParts.year) : zonedParts.year,
+		month : zonedParts.month,
+		date : zonedParts.day,
+		hours : zonedParts.hour,
+		minutes : zonedParts.minute,
+		seconds : zonedParts.second,
+		milliseconds : date.getUTCMilliseconds(),
+	};
+
+	// the zone's wall clock read as if it were UTC, minus the actual moment, is the zone's offset
+	const wallClockAsUtc = createDateFromParts(parts, true) ?? date;
+
+	return {...parts, offsetMinutes : Math.round((wallClockAsUtc.getTime() - date.getTime()) / 60000)};
+}
+
+
+
+/**
+ * Creates a Date from all its parts at once, in local time or UTC. Returns null if the parts do not describe an
+ * existing moment exactly: February 30, or a local time skipped by a change to daylight saving time.
+ *
+ * @param {Object&lt;string, number>} parts - year, month (1 to 12), date, hours, minutes, seconds and milliseconds
+ * @param {boolean} utc - true to read the parts as UTC
+ * @param {?number} [preferredOffsetMinutes=null] - for a local time that exists twice, the offset of the one to
+ *   take, such as the one a changed date had before; without it, or if neither has it, the first
+ * @returns {?Date} the date, null if the parts do not fit
+ * @private
+ **/
+function createDateFromParts(parts, utc, preferredOffsetMinutes=null){
+	const
+		date = new Date(0),
+		prefix = utc ? 'setUTC' : 'set',
+		fHasParts = candidate => {
+			const candidateParts = getDateParts(candidate, utc);
+			return Object.keys(DATE_PARTS).every(part => candidateParts[part] === parts[part]);
+		}
+	;
+
+	// all at once, so no intermediate day rolls over, such as January 31 on the way to February 15
+	date[`${prefix}FullYear`](parts.year, parts.month - 1, parts.date);
+	date[`${prefix}Hours`](parts.hours, parts.minutes, parts.seconds, parts.milliseconds);
+
+	if( !fHasParts(date) ) return null;
+
+	// a local time repeated by the change back from daylight saving time exists twice, and Date picks the first;
+	// the same wall clock at the preferred offset is the other one, if it exists
+	const offsetMinutes = getOffsetMinutes(date);
+	if( !utc &amp;&amp; hasValue(preferredOffsetMinutes) &amp;&amp; (offsetMinutes !== preferredOffsetMinutes) ){
+		const otherDate = new Date(date.getTime() + ((offsetMinutes - preferredOffsetMinutes) * 60000));
+
+		if( fHasParts(otherDate) &amp;&amp; (getOffsetMinutes(otherDate) === preferredOffsetMinutes) ) return otherDate;
 	}
-};
+
+	return date;
+}
+
+
+
+/**
+ * Returns the number of days of a month.
+ *
+ * @param {number} year - the year
+ * @param {number} month - the month, 1 to 12
+ * @returns {number} the number of days
+ * @private
+ **/
+function getDaysInMonth(year, month){
+	const date = new Date(0);
+
+	// day 0 of the next month is the last day of this one
+	date.setUTCFullYear(year, month, 0);
+
+	return date.getUTCDate();
+}
+
+
+
+/**
+ * Parses an ISO string, written forgivingly: parts may lack leading zeros, the time may follow a space instead of
+ * "T", everything after the year is optional, fractions of a second may have any number of digits.
+ *
+ * @param {string} isoString - the string to parse
+ * @param {string} methodName - the public member's name, for error messages
+ * @returns {Date} the date; local time without an offset, the given moment with "Z" or an offset
+ * @throws {Error} if the string is no ISO string or names no existing moment
+ * @private
+ **/
+function parseIsoString(isoString, methodName){
+	const
+		errorMessage = `${saneDateErrorPrefix(methodName)} | "${isoString}" is no usable ISO string`,
+		match = ISO_STRING_REX.exec(isoString)
+	;
+
+	assert(hasValue(match), errorMessage);
+
+	const
+		[, year, month, date, hours, minutes, seconds, fraction, offset] = match,
+		parts = {
+			year : parseInt(year, 10),
+			month : parseInt(month ?? '1', 10),
+			date : parseInt(date ?? '1', 10),
+			hours : parseInt(hours ?? '0', 10),
+			minutes : parseInt(minutes ?? '0', 10),
+			seconds : parseInt(seconds ?? '0', 10),
+			milliseconds : parseInt(`${fraction ?? '0'}00`.slice(0, 3), 10),
+		}
+	;
+
+	let parsedDate;
+	if( !hasValue(offset) ){
+		parsedDate = createDateFromParts(parts, false);
+	} else {
+		parsedDate = createDateFromParts(parts, true);
+
+		if( hasValue(parsedDate) &amp;&amp; (offset.toUpperCase() !== 'Z') ){
+			const
+				[, sign, offsetHours, offsetMinutes] = /^([+-])(\d{1,2}):?(\d{2})?$/.exec(offset),
+				totalMinutes = (parseInt(offsetHours, 10) * 60) + parseInt(offsetMinutes ?? '0', 10)
+			;
+
+			// "+02:00" means two hours ahead of UTC, so UTC is two hours earlier than the written time
+			parsedDate = new Date(parsedDate.getTime() - ((sign === '-') ? -totalMinutes : totalMinutes) * 60000);
+		}
+	}
+
+	assert(hasValue(parsedDate), errorMessage);
+
+	return parsedDate;
+}
+
+
+
+/**
+ * Reads an ISO string from a date-like object.
+ *
+ * @param {*} value - the object
+ * @returns {?string} the ISO string, null if the object has no method for one
+ * @private
+ **/
+function getIsoStringOfDateLike(value){
+	if( !isObject(value) ) return null;
+
+	for( const methodName of ['toISOString', 'toIsoString', 'getISOString', 'getIsoString'] ){
+		if( isFunction(value[methodName]) ) return `${value[methodName]()}`;
+	}
+
+	return null;
+}
+
+
+
+/**
+ * Turns the arguments of move, forward and backward into a dictionary of whole amounts by unit.
+ *
+ * @param {*} unitOrOffsets - a unit name or a dictionary of amounts by unit
+ * @param {*} amount - the amount, for a unit name
+ * @param {string} methodName - the public member's name, for error messages
+ * @returns {Object&lt;string, number>} the amounts by unit
+ * @throws {Error} if a unit is unknown or an amount is no integer
+ * @private
+ **/
+function normalizeMoveOffsets(unitOrOffsets, amount, methodName){
+	const offsets = isPlainObject(unitOrOffsets)
+		? {...unitOrOffsets}
+		: {[`${unitOrOffsets}`] : orDefault(amount, 0)}
+	;
+
+	Object.entries(offsets).forEach(([unit, unitAmount]) => {
+		assert(
+			Object.hasOwn(MOVE_UNITS, unit),
+			`${saneDateErrorPrefix(methodName)} | unit must be one of ${Object.keys(MOVE_UNITS).join(', ')}, is "${unit}"`
+		);
+		offsets[unit] = orDefault(unitAmount, 0);
+		assert(isInt(offsets[unit]), `${saneDateErrorPrefix(methodName)} | amount of ${unit} must be an integer`);
+	});
+
+	return offsets;
+}
 
 
 
 //###[ EXPORTS ]########################################################################################################
 
 /**
- * @namespace Dates:format
- */
+ * Options for `Intl.DateTimeFormat`, as `format` passes them on.
+ *
+ * @typedef {Intl.DateTimeFormatOptions} TypeDef_DateTimeFormatOptions
+ *
+ * @memberof Dates
+ * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat#options
+ **/
+
+
 
 /**
- * Returns a formatted string, representing the date in a verbose, non-technical or custom way.
+ * @namespace Dates:format
+ **/
+
+/**
+ * Formats a date for people: in a localized preset style, or in a format of your own made of tokens.
  *
- * Under the hood, this uses Intl.DateTimeFormat, which is widely supported and convenient to use
- * for most widely used locales.
+ * **Preset styles** ("full", "long", "medium", "short") use `Intl.DateTimeFormat` with that `dateStyle`, and
+ * `timeStyle` for the time, as "type" asks. "none" or no definition uses only the given options. The locale may be a
+ * list of fallbacks; "en-US" is always the last one.
  *
- * The "definition" may be a format shortcut ("full", "long", "medium" or "short") for "dateStyle"
- * (and "timeStyle" if the "type" is "datetime") or a format string, for a custom format, using these tokens:
+ * **A format of your own** is any other string. These tokens are replaced, everything else stays, and text in
+ * square brackets is kept as it is, without the brackets:
  *
- * YY      18         two-digit year;
- * YYYY    2018       four-digit year;
- * M       1-12       the month, beginning at 1;
- * MM      01-12      the month, 2-digits;
- * D       1-31       the day of the month;
- * DD      01-31      the day of the month, 2-digits;
- * H       0-23       the hour;
- * HH      00-23      the hour, 2-digits;
- * h       1-12       the hour, 12-hour clock;
- * hh      01-12      the hour, 12-hour clock, 2-digits;
- * m       0-59       the minute;
- * mm      00-59      the minute, 2-digits;
- * s       0-59       the second;
- * ss      00-59      the second, 2-digits;
- * SSS     000-999    the millisecond, 3-digits;
- * Z       +05:00     the offset from UTC, ±HH:mm;
- * ZZ      +0500      the offset from UTC, ±HHmm;
- * A       AM PM;
- * a       am pm;
+ * - `YYYY` 2018, `YY` 18: the year in at least four digits, with a minus before year 0 (-0001), and its last two
+ *   digits, without a minus; a SaneDate in year 0 can fall into year -1 in a zone west of UTC
+ * - `M` 1–12, `MM` 01–12: the month
+ * - `D` 1–31, `DD` 01–31: the day of the month
+ * - `H` 0–23, `HH` 00–23: the hour
+ * - `h` 1–12, `hh` 01–12: the hour on a 12-hour clock
+ * - `m` 0–59, `mm` 00–59: the minute
+ * - `s` 0–59, `ss` 00–59: the second
+ * - `SSS` 000–999: the millisecond
+ * - `Z` +05:00, `ZZ` +0500: the offset from UTC
+ * - `A` AM/PM, `a` am/pm
  *
- * Using these, you could create your own ISO string like this:
- * "YYYY-MM-DDTHH:mm:ss.SSSZ"
- *
- * If you use "full", "long", "medium" or "short" instead, you'll use the DateTimeFormatters built-in, preset
- * format styles for localized dates, based on the given locale(s).
+ * So `'YYYY-MM-DDTHH:mm:ss.SSSZ'` is an ISO string with offset for the years 0 to 9999, which SaneDate and Date read.
+ * Offsets with seconds, as local mean times before standard time zones have, are written to the minute. Such a
+ * format is not localized; of the options, only `timeZone` applies, local time without one.
  *
  * @param {Date} date - the date to format
- * @param {?"full"|"long"|"medium"|"short"|"none"|string} [definition='long'] - either a preset style to quickly define
- *   a format style, by setting shortcuts for dateStyle and timeStyle (if type is "datetime"),
- *   set to "none" or nullish value to skip formatting;
- *   alternatively, define this as a format string to use a custom format
- * @param {string|Array.&lt;string>} [locale='en-US'] - locale to use for date format and text generation,
- *   use an array to define fallback; always falls back to "en-US" if nothing else works
- * @param {"datetime"|"date"|"time"} [type='datetime'] - defines which parts should be rendered
- * @param {?DateTimeFormatOptions} [options=null] - options to pass to the Intl.DateTimeFormat constructor;
- *   is applied last, so should override anything defined before
- * @returns {string} - the formatted date/time string
+ * @param {?("full"|"long"|"medium"|"short"|"none"|string)} [definition='long'] - a preset style, "none" or null for
+ *   the options alone, or a format of your own
+ * @param {?(string|Array&lt;string>)} [locale='en-US'] - the locale for preset styles, or a list of fallbacks
+ * @param {?("datetime"|"date"|"time")} [type='datetime'] - which parts a preset style shows
+ * @param {?TypeDef_DateTimeFormatOptions} [options=null] - options for `Intl.DateTimeFormat`, applied after the
+ *   preset style, so they win; `timeZone` also applies to a format of your own
+ * @returns {string} the formatted date
+ * @throws {Error} if date is no valid Date
+ * @throws {Error} if type is none of "datetime", "date" and "time"
+ * @throws {RangeError} if a locale is malformed, or the time zone or another option unknown to the browser
  *
  * @memberof Dates:format
  * @alias format
- * @variation Dates
+ * @see SaneDate#format
  * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat
- * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat#style_shortcuts
  * @example
- * format(new Date(), 'de-DE', 'long', 'datetime', {timeZone : 'UTC'})
- * //=> '12. Dezember 2023 um 02:00:00 UTC'
+ * const launch = new Date('2016-02-28T18:35:06.700Z');
  *
- * format(new Date(), 'YYYY-MM-DDTHH:mm:ss.SSSZ')
- * //=> '2023-12-12T02:00:00'
- */
+ * format(launch, 'long', 'de-DE', 'datetime', {timeZone : 'UTC'});
+ * //=> '28. Februar 2016 um 18:35:06 UTC'
+ *
+ * format(launch, 'medium', 'en-GB', 'date', {timeZone : 'UTC'});
+ * //=> '28 Feb 2016'
+ *
+ * format(launch, 'YYYY-MM-DDTHH:mm:ss.SSSZ', null, null, {timeZone : 'Europe/Berlin'});
+ * //=> '2016-02-28T19:35:06.700+01:00'
+ *
+ * format(launch, 'D.M.YYYY [at] h:mm a', null, null, {timeZone : 'UTC'});
+ * //=> '28.2.2016 at 6:35 pm'
+ **/
 export function format(date, definition='long', locale='en-US', type='datetime', options=null){
-	const
-		utc = (options?.timeZone === 'UTC'),
-		settersAndGetters = utc
-			? DATE_PART_SETTERS_AND_GETTERS.utc
-			: DATE_PART_SETTERS_AND_GETTERS.local
-		,
-		predefinedStyles = ['full', 'long', 'medium', 'short', 'none']
-	;
+	const __methodName__ = 'format';
 
-	if( hasValue(definition) &amp;&amp; !predefinedStyles.includes(definition) ){
-		let timezone = '';
-		const offset = date.getTimezoneOffset();
-		if( !utc &amp;&amp; (offset !== 0) ){
-			const
-				hours = pad(Math.floor(Math.abs(offset) / 60), '0', 2),
-				minutes = pad(Math.abs(offset) - (hours * 60), '0', 2)
-			;
-			timezone = `${(offset &lt; 0) ? '+' : '-'}${hours}:${minutes}`;
-		}
+	type = orDefault(type, 'datetime', 'str');
+	options = orDefault(options, {});
 
-		const tokenMap = new Map();
-		tokenMap.set('YYYY', `${date[settersAndGetters.year.getter]()}`);
-		tokenMap.set('YY', `${date[settersAndGetters.year.getter]()}`.slice(-2));
-		tokenMap.set('MM', pad(`${date[settersAndGetters.month.getter]() + 1}`, '0', 2));
-		tokenMap.set('M', `${date[settersAndGetters.month.getter]() + 1}`);
-		tokenMap.set('DD', pad(`${date[settersAndGetters.date.getter]()}`, '0', 2));
-		tokenMap.set('D', `${date[settersAndGetters.date.getter]()}`);
-		tokenMap.set('HH', pad(`${date[settersAndGetters.hours.getter]()}`, '0', 2));
-		tokenMap.set('H', `${date[settersAndGetters.hours.getter]()}`);
-		tokenMap.set('hh', pad(`${
-			(date[settersAndGetters.hours.getter]() === 0)
-			? 12
-			: (
-				(date[settersAndGetters.hours.getter]() > 12)
-				? date[settersAndGetters.hours.getter]() - 12
-				: date[settersAndGetters.hours.getter]()
-			)
-		}`, '0', 2));
-		tokenMap.set('h', `${
-			(date[settersAndGetters.hours.getter]() === 0)
-			? 12
-			: (
-				(date[settersAndGetters.hours.getter]() > 12)
-				? date[settersAndGetters.hours.getter]() - 12
-				: date[settersAndGetters.hours.getter]()
-			)
-		}`);
-		tokenMap.set('mm', pad(`${date[settersAndGetters.minutes.getter]()}`, '0', 2));
-		tokenMap.set('m', `${date[settersAndGetters.minutes.getter]()}`);
-		tokenMap.set('ss', pad(`${date[settersAndGetters.seconds.getter]()}`, '0', 2));
-		tokenMap.set('s', `${date[settersAndGetters.seconds.getter]()}`);
-		tokenMap.set('SSS', pad(`${date[settersAndGetters.milliseconds.getter]()}`, '0', 3));
-		tokenMap.set('ZZ', timezone.replaceAll(':', ''));
-		tokenMap.set('Z', timezone);
-		tokenMap.set('A', `${(date[settersAndGetters.hours.getter]() >= 12) ? 'PM' : 'AM'}`);
-		tokenMap.set('a', `${(date[settersAndGetters.hours.getter]() >= 12) ? 'pm' : 'am'}`);
+	assert(
+		isDate(date) &amp;&amp; !isNaN(date.getTime()),
+		`${MODULE_NAME}:${__methodName__} | date is no valid Date`
+	);
+	assert(
+		FORMAT_TYPES.includes(type),
+		`${MODULE_NAME}:${__methodName__} | type must be one of ${FORMAT_TYPES.join(', ')}`
+	);
 
-		let formattedDate = definition;
-		tokenMap.forEach((value, token) => {
-			formattedDate = formattedDate.replaceAll(token, value);
-		});
-
-		return formattedDate;
-	} else {
-		let formatterOptions = {};
-
-		if( predefinedStyles.includes(definition) ){
-			if( ['datetime', 'date'].includes(type) ){
-				formatterOptions.dateStyle = definition;
+	if( hasValue(definition) &amp;&amp; (definition !== 'none') &amp;&amp; !FORMAT_STYLES.includes(definition) ){
+		const
+			parts = getZonedDateParts(date, options.timeZone ?? null),
+			hours12 = ((parts.hours + 11) % 12) + 1,
+			// a Date may lie before year 0 in the format's time zone, written with a leading minus: "-0001"
+			yearDigits = pad(Math.abs(parts.year), '0', 4),
+			tokenValues = {
+				YYYY : `${(parts.year &lt; 0) ? '-' : ''}${yearDigits}`,
+				YY : yearDigits.slice(-2),
+				MM : pad(parts.month, '0', 2),
+				M : `${parts.month}`,
+				DD : pad(parts.date, '0', 2),
+				D : `${parts.date}`,
+				HH : pad(parts.hours, '0', 2),
+				H : `${parts.hours}`,
+				hh : pad(hours12, '0', 2),
+				h : `${hours12}`,
+				mm : pad(parts.minutes, '0', 2),
+				m : `${parts.minutes}`,
+				ss : pad(parts.seconds, '0', 2),
+				s : `${parts.seconds}`,
+				SSS : pad(parts.milliseconds, '0', 3),
+				ZZ : formatOffset(parts.offsetMinutes, false),
+				Z : formatOffset(parts.offsetMinutes, true),
+				A : (parts.hours >= 12) ? 'PM' : 'AM',
+				a : (parts.hours >= 12) ? 'pm' : 'am',
 			}
-			if( ['datetime', 'time'].includes(type) ){
-				formatterOptions.timeStyle = definition;
-			}
-		}
+		;
 
-		locale = orDefault(locale, 'en-US');
-		if(
-			(!isArray(locale) &amp;&amp; (locale !== 'en-US'))
-			|| (isArray(locale) &amp;&amp; !locale.includes('en-US'))
-		){
-			locale = [].concat(locale).concat('en-US');
-		}
-
-		formatterOptions = {
-			...formatterOptions,
-			...(options ?? {})
-		};
-
-		return Intl.DateTimeFormat(locale, formatterOptions).format(date);
+		return `${definition}`.replace(FORMAT_TOKEN_REX, (token, literal) => literal ?? tokenValues[token]);
 	}
 
+	const formatterOptions = {};
+	if( FORMAT_STYLES.includes(definition) ){
+		if( type !== 'time' ){
+			formatterOptions.dateStyle = definition;
+		}
+		if( type !== 'date' ){
+			formatterOptions.timeStyle = definition;
+		}
+	}
+
+	const locales = [].concat(orDefault(locale, 'en-US'));
+	if( !locales.includes('en-US') ){
+		locales.push('en-US');
+	}
+
+	return new Intl.DateTimeFormat(locales, {...formatterOptions, ...options}).format(date);
 }
+
+
+
+/**
+ * Returns the ISO string of a date-like object.
+ *
+ * @callback TypeDef_DateLikeIsoStringGetter
+ * @returns {string} the ISO string
+ *
+ * @memberof Dates
+ **/
+
+/**
+ * Any object that can tell its moment as an ISO string, through one of these methods, as SaneDate accepts it.
+ *
+ * @typedef {Object} TypeDef_DateLike
+ *
+ * @property {TypeDef_DateLikeIsoStringGetter} [toISOString] - returns the ISO string, as Date's does
+ * @property {TypeDef_DateLikeIsoStringGetter} [toIsoString] - returns the ISO string
+ * @property {TypeDef_DateLikeIsoStringGetter} [getISOString] - returns the ISO string
+ * @property {TypeDef_DateLikeIsoStringGetter} [getIsoString] - returns the ISO string, as SaneDate's does
+ *
+ * @memberof Dates
+ **/
+
+/**
+ * Amounts to move a SaneDate by, per unit; negative amounts move back. Units are applied from years down to
+ * milliseconds.
+ *
+ * @typedef {Object} TypeDef_TimeOffset
+ *
+ * @property {?number} [years=null] - whole years
+ * @property {?number} [months=null] - whole months
+ * @property {?number} [days=null] - whole days
+ * @property {?number} [hours=null] - whole hours
+ * @property {?number} [minutes=null] - whole minutes
+ * @property {?number} [seconds=null] - whole seconds
+ * @property {?number} [milliseconds=null] - whole milliseconds
+ *
+ * @memberof Dates
+ **/
+
+/**
+ * A time span split into units, as `SaneDate#getDelta` returns it: from its largest unit down to milliseconds, all
+ * of them whole numbers; the units above the largest one are missing.
+ *
+ * @typedef {Object} TypeDef_TimeDelta
+ *
+ * @property {number} [days] - whole days of 24 hours
+ * @property {number} [hours] - whole hours
+ * @property {number} [minutes] - whole minutes
+ * @property {number} [seconds] - whole seconds
+ * @property {number} [milliseconds] - milliseconds
+ *
+ * @memberof Dates
+ **/
+
+/**
+ * A unit SaneDate moves by.
+ *
+ * @typedef {"years"|"months"|"days"|"hours"|"minutes"|"seconds"|"milliseconds"} TypeDef_TimeUnit
+ *
+ * @memberof Dates
+ **/
+
+/**
+ * A day of the week, in English and lower case.
+ *
+ * @typedef {"monday"|"tuesday"|"wednesday"|"thursday"|"friday"|"saturday"|"sunday"} TypeDef_WeekDayName
+ *
+ * @memberof Dates
+ **/
 
 
 
@@ -292,205 +608,68 @@ export function format(date, definition='long', locale='en-US', type='datetime',
  **/
 
 /**
- * Returns the value of a date-like object as an ISO string.
+ * A date that does what it says, or throws: a wrapper around a JavaScript Date, without its silent rollovers.
  *
- * @callback TypeDef_DateLikeIsoStringGetter
- * @returns {string} the value as an ISO string
+ * A SaneDate works in local time by default, or in UTC with `utc` set; its parts and ISO strings always speak in that
+ * mode. The parts are properties to read and set: `year` (0 to 9999), `month` (1 to 12, not 0 to 11), `date` (the
+ * day of the month), `hours`, `minutes`, `seconds` and `milliseconds`.
  *
- * @memberof Dates
- */
-
-/**
- * @typedef {Object} TypeDef_DateLike
+ * Every change that would end up somewhere else than written throws: February 30, a month of 13, a local time skipped
+ * by daylight saving time. Dates often end up in contracts, and a date that silently moved is worse than an error.
+ * Only `move` rolls over on purpose: by days into the next months, by months to the end of a shorter month, and past
+ * an hour skipped by daylight saving time.
  *
- * @property {TypeDef_DateLikeIsoStringGetter} [toISOString] - Returns the value as an ISO string (one version has to be
- *   implemented).
- * @property {TypeDef_DateLikeIsoStringGetter} [toIsoString] - Returns the value as an ISO string (one version has to be
- *   implemented).
- * @property {TypeDef_DateLikeIsoStringGetter} [getISOString] - Returns the value as an ISO string (one version has to
- *   be implemented).
- * @property {TypeDef_DateLikeIsoStringGetter} [getIsoString] - Returns the value as an ISO string (one version has to
- *   be implemented).
- *
- * @memberof Dates
- */
-
-/**
- * @typedef {Object} TypeDef_TimeOffset
- *
- * @property {?number} [years=null] - negative or positive integer defining the offset from the current date in years
- * @property {?number} [months=null] - negative or positive integer defining the offset from the current date in months
- * @property {?number} [days=null] - negative or positive integer defining the offset from the current date in days
- * @property {?number} [hours=null] - negative or positive integer defining the offset from the current date in hours
- * @property {?number} [minutes=null] - negative or positive integer defining the offset from the current date in minutes
- * @property {?number} [seconds=null] - negative or positive integer defining the offset from the current date in seconds
- * @property {?number} [milliseconds=null] - negative or positive integer defining the offset from the current date in milliseconds
- *
- * @memberof Dates
- */
-
-/**
- * @typedef {Object} TypeDef_TimeDelta
- *
- * @property {?number} [days=null] - negative or positive integer defining the offset from the current date in days
- * @property {?number} [hours=null] - negative or positive integer defining the offset from the current date in hours
- * @property {?number} [minutes=null] - negative or positive integer defining the offset from the current date in minutes
- * @property {?number} [seconds=null] - negative or positive integer defining the offset from the current date in seconds
- * @property {?number} [milliseconds=null] - negative or positive integer defining the offset from the current date in milliseconds
- *
- * @memberof Dates
- */
-
-/**
- * SaneDate is a reimplementation of JavaScript date objects, trying to iron out all the small fails
- * which make you want to pull your hair while keeping the cool stuff in a streamlined manner.
- *
- * SaneDates operate between the years 0 and 9999.
- * If you create a new SaneDate, it starts off in local mode, always working in and returning local information, but
- * you may activate UTC mode by defining `utc = true`.
- *
- * Parsing an ISO string creates a local SaneDate if no timezone is defined, if you define "Z" or an offset, the
- * given string is interpreted as UTC info, so "2012-12-12T12:00:00" will set all parts as local information,
- * meaning, that the UTC representation may differ according to your timezone, while "2012-12-12T12:00:00Z" will
- * set all parts as UTC information, meaning that this is exactly what you get as the UTC representation, but your local
- * info will differ according to your timezone. "2012-12-12T12:00:00+02:00" on the other hand, will create UTC
- * information, with a negative offset of two hours, since this says: this datetime is two hours in the UTC future,
- * so the resulting UTC info will be at 10 o'clock, while your local info will behave according to your timezone in
- * regard to that info.
- *
- * The relevant date parts of a SaneDate, which are also available as attributes to get and set are:
- * "year", "month", "date" (not day!), "hours", "minutes", "seconds" and "milliseconds".
- *
- * Additionally, set UTC mode, using the "utc" property.
- *
- * SaneDates are very exception-happy and won't allow anything that changes or produces a date with implicit magic.
- * All automagic behavior of JS dates is an error here, so setting a month to 13 and expecting a year jump
- * will not work. Dates are very sensitive information and often used for contractual stuff, so anything coming out
- * differently than you defined it in the first place is very problematic. Every change to any single property triggers
- * a check if any side effects occurred at all and if the change results in the exact info being represented.
- * Any side effect or misrepresentation results in an exception, since something happened we did not expect or define.
- *
- * Months and week days are not zero based in SaneDates but begin with 1. Week days are not an attribute
- * (and not settable), but accessible via .getWeekDay().
- *
- * This whole implementation is heavily built around ISO strings, so building a date with one and getting one
- * to transfer should be forgiving, easy, and robust. Something like '1-2-3 4:5:6.7' is a usable ISO string
- * for SaneDate, but getIsoString() will return correctly formatted '0001-02-03T04:05:06.700'.
- *
- * For details, see implementation and class documentation.
+ * ISO strings are read forgivingly: `'1-2-3 4:5:6.7'` is fine, and `getIsoString()` writes it back as
+ * `'0001-02-03T04:05:06.700+…'`. A string without offset is local time; with "Z" or an offset it is that moment,
+ * shown in the SaneDate's mode.
  *
  * @memberof Dates:SaneDate
- * @name SaneDate
- * @see SaneDate
- * @see Dates.SaneDate
+ * @alias SaneDate
+ * @see format
  * @example
- * let date = new SaneDate('1-2-3 4:5:6.7');
- * date = new SaneDate('2016-4-7');
- * date = new SaneDate('2016-04-07 13:37:00');
- * date = new SaneDate(2016, 4, 7);
- * date = new SaneDate(2016, 4, 7, 13, 37, 0, 999);
- * date.year = 2000;
- * date.forward('hours', 42);
- * date.utc = true;
- */
-class SaneDate {
+ * const deadline = new SaneDate('2016-02-29T12:00:00Z', null, null, null, null, null, null, true);
+ * deadline.getIsoString();
+ * //=> '2016-02-29T12:00:00Z'
+ *
+ * deadline.year = 2017;
+ * //=> throws Error('Dates:SaneDate.year | the change to 2017 gives no existing date')
+ *
+ * deadline.move('months', 1).getIsoString();
+ * //=> '2016-03-29T12:00:00Z'
+ *
+ * new SaneDate(2016, 1, 31, 23, 59, 0, 0, true).forward({days : 1, minutes : 1}).getIsoDateString();
+ * //=> '2016-02-02'
+ **/
+export class SaneDate {
 
-	#__className__ = 'SaneDate';
-	#invalidDateMessage = 'invalid date, please check parameters - '
-		+'SaneDate only accepts values that result in a valid date '
-		+'(e.g.: setting hours to 25 will not work)'
-	;
-	#paramInvalidOrOutOfRangeMessage = 'invalid or out of range';
-	#date = null;
+	/** @type {Date} */
+	#date;
+	/** @type {boolean} */
 	#utc = false;
 
-	/**
-	 * Defines if the date should behave as a UTC date instead of a local date (which is the default).
-	 *
-	 * @type {boolean}
-	 */
-	utc = false;
+
 
 	/**
-	 * The date's year in the range of 0 to 9999.
+	 * Creates a SaneDate from a date, an ISO string, a timestamp or parts; without arguments, the current moment.
 	 *
-	 * Throws an Error if the year is invalid or out of range.
+	 * Parts given after the first argument replace those of the initial value. A number as the first argument is a
+	 * timestamp alone, but the year when parts follow; without an initial value, missing parts are those of
+	 * 1970-01-01 00:00. The parts are read in the mode `utc` sets.
 	 *
-	 * @type {number}
-	 */
-	year;
-
-	/**
-	 * The date's month in the range of 1 to 12.
-	 *
-	 * Throws an Error if the month is invalid or out of range.
-	 *
-	 * @type {number}
-	 */
-	month;
-
-	/**
-	 * The date's day of the month in the range of 1 to 31.
-	 *
-	 * Throws an Error if the date is invalid or out of range.
-	 *
-	 * @type {number}
-	 */
-	date;
-
-	/**
-	 * The date's hours in the range of 0 to 23.
-	 *
-	 * Throws an Error if the hours are invalid or out of range.
-	 *
-	 * @type {number}
-	 */
-	hours;
-
-	/**
-	 * The date's minutes in the range of 0 to 59.
-	 *
-	 * Throws an Error if the minutes are invalid or out of range.
-	 *
-	 * @type {number}
-	 */
-	minutes;
-
-	/**
-	 * The date's seconds in the range of 0 to 59.
-	 *
-	 * Throws an Error if the seconds are invalid or out of range.
-	 *
-	 * @type {number}
-	 */
-	seconds;
-
-	/**
-	 * The date's milliseconds in the range of 0 to 999.
-	 *
-	 * Throws an Error if the milliseconds are invalid or out of range.
-	 *
-	 * @type {number}
-	 */
-	milliseconds;
-
-	/**
-	 * Creates a new SaneDate, either based on Date.now(), a given initial value, or given date parts.
-	 *
-	 * @param {?Date|SaneDate|TypeDef_DateLike|string|number} [initialValueOrYear=null] - something, that can be used
-	 *   to construct an initial value, this may be a vanilla JS Date, a SaneDate, a parsable string, a unix timestamp
-	 *   or an object implementing a "toISOString"/"toIsoString"/"getISOString"/"getIsoString" method;
-	 *   if this is a number, it will be treated as the year between 0 and 9999, if any other parameter is set as well;
-	 *   if nullish and all other parameters are not set either, the initial value is Date.now()
-	 * @param {?number} [month=null] - month between 1 and 12, to set in initial value
-	 * @param {?number} [date=null] - date between 1 and 31, to set in initial value
-	 * @param {?number} [hours=null] - hours between 0 and 23, to set in initial value
-	 * @param {?number} [minutes=null] - minutes between 0 and 59, to set in initial value
-	 * @param {?number} [seconds=null] - seconds between 0 and 59, to set in initial value
-	 * @param {?number} [milliseconds=null] - milliseconds between 0 and 999, to set in initial value
-	 * @param {boolean} [utc=false] - define if the date should be created as a UTC date instead of a local one
-	 * @throws {Error} if created date is invalid
-	 */
+	 * @param {?(Date|SaneDate|TypeDef_DateLike|string|number)} [initialValueOrYear=null] - a Date or SaneDate (copied),
+	 *   an ISO string, an object with an ISO string method, a timestamp in milliseconds, or, with parts following,
+	 *   the year
+	 * @param {?number} [month=null] - the month, 1 to 12
+	 * @param {?number} [date=null] - the day of the month, 1 to 31
+	 * @param {?number} [hours=null] - the hours, 0 to 23
+	 * @param {?number} [minutes=null] - the minutes, 0 to 59
+	 * @param {?number} [seconds=null] - the seconds, 0 to 59
+	 * @param {?number} [milliseconds=null] - the milliseconds, 0 to 999
+	 * @param {?boolean} [utc=false] - true for UTC mode, also for reading the parts
+	 * @throws {Error} if the initial value is not usable, or an ISO string not parsable
+	 * @throws {Error} if a part is out of range, or the parts give no existing date
+	 * @throws {Error} if the year is outside 0 to 9999
+	 **/
 	constructor(
 		initialValueOrYear=null,
 		month=null,
@@ -501,401 +680,338 @@ class SaneDate {
 		milliseconds=null,
 		utc=false
 	){
-		const __methodName__ = 'constructor';
-
-		let year = null;
-		const definedIndividualDateParts = {year, month, date, hours, minutes, seconds, milliseconds};
-		let hasDefinedIndividualDateParts = Object
-			.values(definedIndividualDateParts)
-			.filter(part => isNumber(part))
-			.length >= 1
+		const
+			__methodName__ = 'constructor',
+			givenParts = {month, date, hours, minutes, seconds, milliseconds},
+			hasGivenParts = Object.values(givenParts).some(part => hasValue(part)),
+			dateLikeIsoString = getIsoStringOfDateLike(initialValueOrYear)
 		;
 
-		if( initialValueOrYear instanceof SaneDate ){
-			this.#date = initialValueOrYear.getVanillaDate();
-		} else if( isDate(initialValueOrYear) ){
-			this.#date = initialValueOrYear;
-		} else if( isString(initialValueOrYear) ){
-			this.#date = this.#parseIsoString(initialValueOrYear);
-		} else if( isNumber(initialValueOrYear) ){
-			if( hasDefinedIndividualDateParts ){
-				year = parseInt(initialValueOrYear, 10);
-				definedIndividualDateParts.year = year;
-			} else {
-				this.#date = new Date(initialValueOrYear);
-			}
-		} else if(
-			isObject(initialValueOrYear)
-			&amp;&amp; (
-				isFunction(initialValueOrYear.toISOString)
-				|| isFunction(initialValueOrYear.toIsoString)
-				|| isFunction(initialValueOrYear.getISOString)
-				|| isFunction(initialValueOrYear.getIsoString)
-			)
-		){
-			this.#date = this.#parseIsoString(
-				initialValueOrYear.toISOString?.()
-				?? initialValueOrYear.toIsoString?.()
-				?? initialValueOrYear.getISOString?.()
-				?? initialValueOrYear.getIsoString?.()
-			);
-		}
+		this.#utc = orDefault(utc, false, 'bool');
 
-		if( !isDate(this.#date) ){
-			this.#date = hasDefinedIndividualDateParts ? new Date('1970-01-01T00:00:00.0') : new Date();
+		let initialDate;
+		if( initialValueOrYear instanceof SaneDate ){
+			initialDate = initialValueOrYear.getVanillaDate();
+		} else if( isDate(initialValueOrYear) ){
+			initialDate = new Date(initialValueOrYear.getTime());
+		} else if( isString(initialValueOrYear) ){
+			initialDate = parseIsoString(initialValueOrYear, __methodName__);
+		} else if( isNumber(initialValueOrYear) &amp;&amp; !hasGivenParts ){
+			initialDate = new Date(initialValueOrYear);
+		} else if( isNumber(initialValueOrYear) || !hasValue(initialValueOrYear) ){
+			initialDate = hasGivenParts ? new Date(0) : new Date();
+		} else if( hasValue(dateLikeIsoString) ){
+			initialDate = parseIsoString(dateLikeIsoString, __methodName__);
 		}
 
 		assert(
-			!isNaN(this.#date.getTime()),
-			`${MODULE_NAME}:${this.#__className__}.${__methodName__} | ${this.#invalidDateMessage}`
+			isDate(initialDate) &amp;&amp; !isNaN(initialDate.getTime()),
+			`${saneDateErrorPrefix(__methodName__)} | initial value is no usable date`
 		);
 
-		this.#createDatePartGettersAndSetters();
-
-		if( hasDefinedIndividualDateParts ){
-			Object.entries(definedIndividualDateParts)
-				.filter(([, value]) => isNumber(value))
-				.forEach(([part, value]) => {
-					this[part] = value;
-				})
+		if( hasGivenParts ){
+			const
+				hasInitialParts = hasValue(initialValueOrYear) &amp;&amp; !isNumber(initialValueOrYear),
+				parts = hasInitialParts
+					? getDateParts(initialDate, this.#utc)
+					: {year : 1970, month : 1, date : 1, hours : 0, minutes : 0, seconds : 0, milliseconds : 0}
 			;
+
+			if( isNumber(initialValueOrYear) ){
+				parts.year = initialValueOrYear;
+			}
+			Object.entries(givenParts).filter(([, value]) => hasValue(value)).forEach(([part, value]) => {
+				parts[part] = value;
+			});
+
+			Object.entries(parts).forEach(([part, value]) => this.#assertPartValue(part, value, __methodName__));
+			// only parts replacing those of a given date keep its offset; free parts take a repeated time's first
+			// occurrence, as an ISO string does
+			initialDate = createDateFromParts(
+				parts,
+				this.#utc,
+				hasInitialParts ? getOffsetMinutes(initialDate) : null
+			);
+			assert(hasValue(initialDate), `${saneDateErrorPrefix(__methodName__)} | the parts give no existing date`);
 		}
 
-		this.utc = utc;
+		this.#date = initialDate;
+		this.#assertYearRange(__methodName__);
 	}
 
 
 
 	/**
-	 * Creates getters and setters to easily access and change date properties by using property assignments
-	 * instead of method calls. This method provides most of the public interface of every SaneDate object.
+	 * Whether the SaneDate works in UTC instead of local time: its parts, ISO strings and formats speak in this mode.
+	 * Switching it keeps the moment and changes how it reads; a switch that would read a year outside 0 to 9999 is
+	 * refused and changes nothing.
 	 *
-	 * @private
-	 */
-	#createDatePartGettersAndSetters(){
-		const propertyConfig = {
-			enumerable : true
-		};
+	 * @type {boolean}
+	 * @throws {Error} if the year in the new mode is outside 0 to 9999
+	 **/
+	get utc(){
+		return this.#utc;
+	}
 
-		Object.defineProperty(this, 'utc', {
-			...propertyConfig,
-			set(utc){
-				this.#utc = !!utc;
-			},
-			get(){
-				return this.#utc;
-			}
-		});
+	set utc(utc){
+		const previousUtc = this.#utc;
 
-		Object.defineProperty(this, 'year', {
-			...propertyConfig,
-			set(year){
-				const __methodName__ = 'set year';
-
-				year = parseInt(year, 10);
-				assert(
-					isInt(year)
-					&amp;&amp; (year >= 0 &amp;&amp; year &lt;= 9999),
-					`${MODULE_NAME}:${this.#__className__}.${__methodName__} | year ${this.#paramInvalidOrOutOfRangeMessage} (0...9999)`
-				);
-
-				this.#tryDatePartChange('year', year);
-			},
-			get(){
-				const settersAndGetters = this.#utc
-					? DATE_PART_SETTERS_AND_GETTERS.utc
-					: DATE_PART_SETTERS_AND_GETTERS.local
-				;
-				return this.#date[settersAndGetters.year.getter]();
-			}
-		});
-
-		Object.defineProperty(this, 'month', {
-			...propertyConfig,
-			set(month){
-				const __methodName__ = 'set month';
-
-				month = parseInt(month, 10);
-				assert(
-					isInt(month)
-					&amp;&amp; (month >= 1 &amp;&amp; month &lt;= 12),
-					`${MODULE_NAME}:${this.#__className__}.${__methodName__} | month ${this.#paramInvalidOrOutOfRangeMessage} (1...12)`
-				);
-
-				this.#tryDatePartChange('month', month - 1);
-			},
-			get(){
-				const settersAndGetters = this.#utc
-					? DATE_PART_SETTERS_AND_GETTERS.utc
-					: DATE_PART_SETTERS_AND_GETTERS.local
-				;
-				return this.#date[settersAndGetters.month.getter]() + 1;
-			}
-		});
-
-		Object.defineProperty(this, 'date', {
-			...propertyConfig,
-			set(date){
-				const __methodName__ = 'set date';
-
-				date = parseInt(date, 10);
-				assert(
-					isInt(date)
-					&amp;&amp; (date >= 1 &amp;&amp; date &lt;= 31),
-					`${MODULE_NAME}:${this.#__className__}.${__methodName__} | date ${this.#paramInvalidOrOutOfRangeMessage} (1...31)`
-				);
-
-				this.#tryDatePartChange('date', date);
-			},
-			get(){
-				const settersAndGetters = this.#utc
-					? DATE_PART_SETTERS_AND_GETTERS.utc
-					: DATE_PART_SETTERS_AND_GETTERS.local
-				;
-				return this.#date[settersAndGetters.date.getter]();
-			}
-		});
-
-		Object.defineProperty(this, 'hours',{
-			set(hours){
-				const __methodName__ = 'set hours';
-
-				hours = parseInt(hours, 10);
-				assert(
-					isInt(hours)
-					&amp;&amp; (hours >= 0 &amp;&amp; hours &lt;= 23),
-					`${MODULE_NAME}:${this.#__className__}.${__methodName__} | hours ${this.#paramInvalidOrOutOfRangeMessage} (0...23)`
-				);
-
-				this.#tryDatePartChange('hours', hours);
-			},
-			get(){
-				const settersAndGetters = this.#utc
-					? DATE_PART_SETTERS_AND_GETTERS.utc
-					: DATE_PART_SETTERS_AND_GETTERS.local
-				;
-				return this.#date[settersAndGetters.hours.getter]();
-			}
-		});
-
-		Object.defineProperty(this, 'minutes', {
-			set(minutes){
-				const __methodName__ = 'set minutes';
-
-				minutes = parseInt(minutes, 10);
-				assert(
-					isInt(minutes)
-					&amp;&amp; (minutes >= 0 &amp;&amp; minutes &lt;= 59),
-					`${MODULE_NAME}:${this.#__className__}.${__methodName__} | minutes ${this.#paramInvalidOrOutOfRangeMessage} (0...59)`
-				);
-
-				this.#tryDatePartChange('minutes', minutes);
-			},
-			get(){
-				const settersAndGetters = this.#utc
-					? DATE_PART_SETTERS_AND_GETTERS.utc
-					: DATE_PART_SETTERS_AND_GETTERS.local
-				;
-				return this.#date[settersAndGetters.minutes.getter]();
-			}
-		});
-
-		Object.defineProperty(this, 'seconds', {
-			set(seconds){
-				const __methodName__ = 'set seconds';
-
-				seconds = parseInt(seconds, 10);
-				assert(
-					isInt(seconds)
-					&amp;&amp; (seconds >= 0 &amp;&amp; seconds &lt;= 59),
-					`${MODULE_NAME}:${this.#__className__}.${__methodName__} | seconds ${this.#paramInvalidOrOutOfRangeMessage} (0...59)`
-				);
-
-				this.#tryDatePartChange('seconds', seconds);
-			},
-			get(){
-				const settersAndGetters = this.#utc
-					? DATE_PART_SETTERS_AND_GETTERS.utc
-					: DATE_PART_SETTERS_AND_GETTERS.local
-				;
-				return this.#date[settersAndGetters.seconds.getter]();
-			}
-		});
-
-		Object.defineProperty(this, 'milliseconds', {
-			set(milliseconds){
-				const __methodName__ = 'set milliseconds';
-
-				milliseconds = parseInt(milliseconds, 10);
-				assert(
-					isInt(milliseconds)
-					&amp;&amp; (milliseconds >= 0 &amp;&amp; milliseconds &lt;= 999),
-					`${MODULE_NAME}:${this.#__className__}.${__methodName__} | milliseconds ${this.#paramInvalidOrOutOfRangeMessage} (0...999)`
-				);
-
-				this.#tryDatePartChange('milliseconds', milliseconds);
-			},
-			get(){
-				const settersAndGetters = this.#utc
-					? DATE_PART_SETTERS_AND_GETTERS.utc
-					: DATE_PART_SETTERS_AND_GETTERS.local
-				;
-				return this.#date[settersAndGetters.milliseconds.getter]();
-			}
-		});
+		this.#utc = !!utc;
+		try {
+			this.#assertYearRange('utc');
+		} catch(error){
+			this.#utc = previousUtc;
+			throw error;
+		}
 	}
 
 
 
 	/**
-	 * Returns the current day of the week as a number between 1 and 7 or an English day name.
-	 * This method counts days the European way, starting with Monday, but you can change this
-	 * behavior using the first parameter (if your week starts with Sunday or Friday, for example).
+	 * The year, 0 to 9999.
 	 *
-	 * @param {"monday"|"tuesday"|"wednesday"|"thursday"|"friday"|"saturday"|"sunday"} [startingWith='monday'] - set to
-	 *   the english day, which is the first day of the week
-	 * @param {boolean} [asName=false] - set to true, if you'd like the method to return
-	 *   english day names instead of an index
-	 * @returns {number|string} weekday index between 1 and 7 or english name of the day
+	 * Setting a year that turns February 29 into a day that does not exist throws.
 	 *
+	 * @type {number}
+	 **/
+	get year(){
+		return this.#getPart('year');
+	}
+
+	set year(year){
+		this.#setPart('year', year);
+	}
+
+
+
+	/**
+	 * The month, 1 to 12.
+	 *
+	 * Setting a month that does not have the current day of the month throws.
+	 *
+	 * @type {number}
+	 **/
+	get month(){
+		return this.#getPart('month');
+	}
+
+	set month(month){
+		this.#setPart('month', month);
+	}
+
+
+
+	/**
+	 * The day of the month, 1 to 31; for the day of the week, see `getWeekDay`.
+	 *
+	 * Setting a day the month does not have throws.
+	 *
+	 * @type {number}
+	 **/
+	get date(){
+		return this.#getPart('date');
+	}
+
+	set date(date){
+		this.#setPart('date', date);
+	}
+
+
+
+	/**
+	 * The hours, 0 to 23.
+	 *
+	 * In local time, setting an hour skipped by a change to daylight saving time throws.
+	 *
+	 * @type {number}
+	 **/
+	get hours(){
+		return this.#getPart('hours');
+	}
+
+	set hours(hours){
+		this.#setPart('hours', hours);
+	}
+
+
+
+	/**
+	 * The minutes, 0 to 59.
+	 *
+	 * @type {number}
+	 **/
+	get minutes(){
+		return this.#getPart('minutes');
+	}
+
+	set minutes(minutes){
+		this.#setPart('minutes', minutes);
+	}
+
+
+
+	/**
+	 * The seconds, 0 to 59.
+	 *
+	 * @type {number}
+	 **/
+	get seconds(){
+		return this.#getPart('seconds');
+	}
+
+	set seconds(seconds){
+		this.#setPart('seconds', seconds);
+	}
+
+
+
+	/**
+	 * The milliseconds, 0 to 999.
+	 *
+	 * @type {number}
+	 **/
+	get milliseconds(){
+		return this.#getPart('milliseconds');
+	}
+
+	set milliseconds(milliseconds){
+		this.#setPart('milliseconds', milliseconds);
+	}
+
+
+
+	/**
+	 * Returns the day of the week as a number from 1 to 7, counted from Monday or another first day.
+	 *
+	 * @param {?TypeDef_WeekDayName} [startingWith='monday'] - the day counted as 1
+	 * @returns {number} the day of the week, 1 to 7
+	 * @throws {Error} if startingWith is no day of the week
+	 *
+	 * @see getWeekDayName
 	 * @example
-	 * const d = new SaneDate();
-	 * if( d.getWeekDay() == 5 ){
-	 *   alert(`Thank god it's ${d.getWeekday(null, true)}!`);
-	 * }
-	 */
-	getWeekDay(startingWith='monday', asName=false){
+	 * const releaseDay = new SaneDate('2018-02-28');
+	 *
+	 * releaseDay.getWeekDay();
+	 * //=> 3
+	 *
+	 * releaseDay.getWeekDay('sunday');
+	 * //=> 4
+	 **/
+	getWeekDay(startingWith='monday'){
 		const __methodName__ = 'getWeekDay';
 
-		const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-		startingWith = orDefault(startingWith, weekdays[1], 'str');
+		startingWith = orDefault(startingWith, 'monday', 'str');
 		assert(
-			weekdays.includes(startingWith),
-			`${MODULE_NAME}:${this.#__className__}.${__methodName__} | unknown weekday "${startingWith}"`
+			WEEK_DAY_NAMES.includes(startingWith),
+			`${saneDateErrorPrefix(__methodName__)} | unknown week day "${startingWith}"`
 		);
 
-		let day = this.#utc ? this.#date.getUTCDay() : this.#date.getDay();
-		if( asName ) return weekdays[day];
-
-		const offset = day - weekdays.indexOf(startingWith);
-		if( offset &lt; 0 ){
-			day = 7 + offset;
-		} else {
-			day = offset;
-		}
-
-		return day + 1;
+		return ((this.#getWeekDayIndex() - WEEK_DAY_NAMES.indexOf(startingWith) + 7) % 7) + 1;
 	}
 
 
 
 	/**
-	 * Returns the date's current timezone, like it would occur in an ISO string ("Z", "+06:00", "-02:30").
+	 * Returns the day of the week by its English name, in lower case.
 	 *
-	 * If you need the raw offset, use the vanilla date's getTimezoneOffset() method.
+	 * @returns {TypeDef_WeekDayName} the day of the week
 	 *
-	 * @returns {string} - the timezone string
+	 * @see getWeekDay
+	 * @example
+	 * new SaneDate('2018-02-28').getWeekDayName();
+	 * //=> 'wednesday'
+	 **/
+	getWeekDayName(){
+		return WEEK_DAY_NAMES[this.#getWeekDayIndex()];
+	}
+
+
+
+	/**
+	 * Returns the offset from UTC as an ISO string writes it: "Z" in UTC mode and where local time is UTC, else such
+	 * as "+09:30" or "-02:00".
+	 *
+	 * @returns {string} the offset
 	 *
 	 * @example
-	 * const d = new SaneDate()
-	 * d.getTimezone()
-	 * //=> "+09:30"
-	 */
+	 * new SaneDate(0, null, null, null, null, null, null, true).getTimezone();
+	 * //=> 'Z'
+	 **/
 	getTimezone(){
-		if( this.#utc ) return 'Z';
+		const offsetMinutes = this.#utc ? 0 : getOffsetMinutes(this.#date);
 
-		const offset = this.#date.getTimezoneOffset();
-
-		if( offset === 0 ){
-			return 'Z';
-		} else {
-			const
-				hours = this.#padWithZero(Math.floor(Math.abs(offset) / 60), 2),
-				minutes = this.#padWithZero(Math.abs(offset) - (hours * 60), 2)
-			;
-			return `${(offset &lt; 0) ? '+' : '-'}${hours}:${minutes}`;
-		}
+		return (offsetMinutes === 0) ? 'Z' : formatOffset(offsetMinutes, true);
 	}
 
 
 
 	/**
-	 * Returns the representation of the date's current date parts (year, month, day) as an ISO string.
+	 * Returns the date as an ISO date string, in the SaneDate's mode: unlike Date's, this is the local date unless
+	 * in UTC mode.
 	 *
-	 * A difference to the vanilla implementation is that this method respects UTC mode and does not always
-	 * coerce the date to UTC automatically. So, this will return a local ISO representation if not in UTC mode
-	 * and the UTC representation in UTC mode.
+	 * @returns {string} the date, such as "2016-04-07"
 	 *
-	 * @returns {string} date ISO string of the format "2016-04-07"
-	 *
+	 * @see getIsoString
 	 * @example
-	 * const d = new SaneDate();
-	 * thatDatePicker.setValue(d.getIsoDateString());
-	 */
+	 * new SaneDate('2016-4-7 13:37').getIsoDateString();
+	 * //=> '2016-04-07'
+	 **/
 	getIsoDateString(){
-		const
-			year = this.#padWithZero(this.year, 4),
-			month = this.#padWithZero(this.month, 2),
-			date = this.#padWithZero(this.date, 2)
-		;
-
-		return `${year}-${month}-${date}`;
+		return `${pad(this.year, '0', 4)}-${pad(this.month, '0', 2)}-${pad(this.date, '0', 2)}`;
 	}
 
 
 
 	/**
-	 * Returns the representation of the date's current time parts (hours, minutes, seconds, milliseconds)
-	 * as an ISO string.
+	 * Returns the time as an ISO time string, in the SaneDate's mode: unlike Date's, this is the local time unless in
+	 * UTC mode. Milliseconds are written only if there are any.
 	 *
-	 * A difference to the vanilla implementation is that this method respects UTC mode and does not always
-	 * coerce the date to UTC automatically. So, this will return a local ISO representation (optionally with
-	 * timezone information in relation to UTC) if not in UTC mode and the UTC representation in UTC mode.
+	 * @param {?boolean} [withTimezone=true] - true to end with the offset, such as "Z" or "+02:00"
+	 * @returns {string} the time, such as "13:37:00.123+02:00"
 	 *
-	 * @param {boolean} [withTimezone=true] - defines if the ISO string should end with timezone information,
-	 *   such as "Z" or "+02:00"
-	 * @returns {string} time ISO string of the format "12:59:00.123Z"
-	 *
+	 * @see getIsoString
 	 * @example
-	 * const d = new SaneDate();
-	 * thatDatePicker.setValue(`2023-12-12T${d.getIsoTimeString()}`);
-	 */
+	 * const meeting = new SaneDate('2016-04-07T13:37:00.5Z', null, null, null, null, null, null, true);
+	 *
+	 * meeting.getIsoTimeString();
+	 * //=> '13:37:00.500Z'
+	 *
+	 * meeting.getIsoTimeString(false);
+	 * //=> '13:37:00.500'
+	 **/
 	getIsoTimeString(withTimezone=true){
 		withTimezone = orDefault(withTimezone, true, 'bool');
 
-		const
-			hours = this.#padWithZero(this.hours, 2),
-			minutes = this.#padWithZero(this.minutes, 2),
-			seconds = this.#padWithZero(this.seconds, 2),
-			milliseconds = this.#padWithZero(this.milliseconds, 3),
-			timezone = this.getTimezone()
-		;
+		const milliseconds = this.milliseconds;
 
-		return `${hours}:${minutes}:${seconds}${
-			(milliseconds > 0) ? '.'+milliseconds : ''
+		return `${pad(this.hours, '0', 2)}:${pad(this.minutes, '0', 2)}:${pad(this.seconds, '0', 2)}${
+			(milliseconds > 0) ? `.${pad(milliseconds, '0', 3)}` : ''
 		}${
-			withTimezone ? timezone : ''
+			withTimezone ? this.getTimezone() : ''
 		}`;
 	}
 
 
 
 	/**
-	 * Returns the date as an ISO string.
+	 * Returns the date and time as an ISO string, in the SaneDate's mode: unlike Date's, this is local time unless in
+	 * UTC mode, with the offset to tell which.
 	 *
-	 * A difference to the vanilla implementation is that this method respects UTC mode and does not always
-	 * coerce the date to UTC automatically. So, this will return a local ISO representation (optionally with
-	 * timezone information in relation to UTC) if not in UTC mode and the UTC representation in UTC mode.
+	 * @param {?boolean} [withSeparator=true] - true to separate date and time with "T", false for a space
+	 * @param {?boolean} [withTimezone=true] - true to end with the offset, such as "Z" or "+02:00"
+	 * @returns {string} the ISO string, such as "2016-04-07T13:37:00.123+02:00"
 	 *
-	 * @param {boolean} [withSeparator=true] - defines if date and time should be separated with a "T"
-	 * @param {boolean} [withTimezone=true] - defines if the ISO string should end with timezone information,
-	 *   such as "Z" or "+02:00"
-	 * @returns {string} ISO string of the format "2016-04-07T13:37:00.222Z"
-	 *
+	 * @see getIsoDateString
+	 * @see getIsoTimeString
 	 * @example
-	 * const d = new SaneDate();
-	 * thatDateTimePicker.setValue(d.getIsoString());
-	 */
+	 * const meeting = new SaneDate('2016-04-07T13:37:00Z', null, null, null, null, null, null, true);
+	 *
+	 * meeting.getIsoString();
+	 * //=> '2016-04-07T13:37:00Z'
+	 *
+	 * meeting.getIsoString(false, false);
+	 * //=> '2016-04-07 13:37:00'
+	 **/
 	getIsoString(withSeparator=true, withTimezone=true){
 		withSeparator = orDefault(withSeparator, true, 'bool');
 
@@ -905,172 +1021,145 @@ class SaneDate {
 
 
 	/**
-	 * Returns a formatted string, representing the date in a verbose, non-technical or custom way.
+	 * Returns the ISO string, as `getIsoString()` does, so `JSON.stringify` writes a SaneDate as one, as it does a
+	 * Date.
 	 *
-	 * Under the hood, this uses Intl.DateTimeFormat, which is widely supported and convenient to use
-	 * for most widely used locales.
+	 * @returns {string} the ISO string
 	 *
-	 * The "definition" may be a format shortcut ("full", "long", "medium" or "short") for "dateStyle"
-	 * (and "timeStyle" if the "type" is "datetime") or a format string, for a custom format, using these tokens:
+	 * @example
+	 * JSON.stringify({start : new SaneDate('2016-04-07T13:37:00Z', null, null, null, null, null, null, true)});
+	 * //=> '{"start":"2016-04-07T13:37:00Z"}'
+	 **/
+	toJSON(){
+		return this.getIsoString();
+	}
+
+
+
+	/**
+	 * Formats the date for people, as `format` does, in the SaneDate's mode: in UTC mode the time zone is UTC, unless
+	 * the options name another one.
 	 *
-	 * YY      18         two-digit year;
-	 * YYYY    2018       four-digit year;
-	 * M       1-12       the month, beginning at 1;
-	 * MM      01-12      the month, 2-digits;
-	 * D       1-31       the day of the month;
-	 * DD      01-31      the day of the month, 2-digits;
-	 * H       0-23       the hour;
-	 * HH      00-23      the hour, 2-digits;
-	 * h       1-12       the hour, 12-hour clock;
-	 * hh      01-12      the hour, 12-hour clock, 2-digits;
-	 * m       0-59       the minute;
-	 * mm      00-59      the minute, 2-digits;
-	 * s       0-59       the second;
-	 * ss      00-59      the second, 2-digits;
-	 * SSS     000-999    the millisecond, 3-digits;
-	 * Z       +05:00     the offset from UTC, ±HH:mm;
-	 * ZZ      +0500      the offset from UTC, ±HHmm;
-	 * A       AM PM;
-	 * a       am pm;
-	 *
-	 * Using these, you could create your own ISO string like this:
-	 * "YYYY-MM-DDTHH:mm:ss.SSSZ"
-	 *
-	 * If you use "full", "long", "medium" or "short" instead, you'll use the DateTimeFormatters built-in, preset
-	 * format styles for localized dates, based on the given locale(s).
-	 *
-	 * @param {?"full"|"long"|"medium"|"short"|"none"|string} [definition='long'] - either a preset style to quickly
-	 *   define a format style, by setting shortcuts for dateStyle and timeStyle (if type is "datetime"),
-	 *   set to "none" or nullish value to skip formatting;
-	 *   alternatively, define this as a format string to use a custom format
-	 * @param {string|Array.&lt;string>} [locale='en-US'] - locale to use for date format and text generation,
-	 *   use an array to define fallback; always falls back to "en-US" if nothing else works
-	 * @param {"datetime"|"date"|"time"} [type='datetime'] - defines which parts should be rendered
-	 * @param {?DateTimeFormatOptions} [options=null] - options to pass to the Intl.DateTimeFormat constructor;
-	 *   is applied last, so should override anything defined before
-	 * @returns {string} - the formatted date/time string
+	 * @param {?("full"|"long"|"medium"|"short"|"none"|string)} [definition='long'] - a preset style, "none" or null for
+	 *   the options alone, or a format of your own (see `format`)
+	 * @param {?(string|Array&lt;string>)} [locale='en-US'] - the locale for preset styles, or a list of fallbacks
+	 * @param {?("datetime"|"date"|"time")} [type='datetime'] - which parts a preset style shows
+	 * @param {?TypeDef_DateTimeFormatOptions} [options=null] - options for `Intl.DateTimeFormat`, applied after the
+	 *   preset style; `timeZone` also applies to a format of your own
+	 * @returns {string} the formatted date
+	 * @throws {Error} if type is none of "datetime", "date" and "time"
+	 * @throws {RangeError} if a locale is malformed, or the time zone or another option unknown to the browser
 	 *
 	 * @see format
-	 * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat
-	 * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat#style_shortcuts
 	 * @example
-	 * const d = new SaneDate();
-	 * d.format('de-DE', 'long', 'datetime', {timeZone : 'UTC'})
-	 * //=> '12. Dezember 2023 um 02:00:00 UTC'
-	 * d.format('YYYY-MM-DDTHH:mm:ss.SSSZ')
-	 * //=> '2023-12-12T02:00:00'
-	 */
+	 * const launch = new SaneDate('2016-02-28T18:35:06Z', null, null, null, null, null, null, true);
+	 *
+	 * launch.format('short', 'de-DE');
+	 * //=> '28.02.16, 18:35'
+	 *
+	 * launch.format('YYYY-MM-DD HH:mm Z');
+	 * //=> '2016-02-28 18:35 +00:00'
+	 **/
 	format(definition='long', locale='en-US', type='datetime', options=null){
-		options = orDefault(options, {});
+		const formatOptions = {...orDefault(options, {})};
 
-		if( !hasValue(options.timeZone) &amp;&amp; this.#utc ){
-			options.timeZone = 'UTC';
+		if( this.#utc &amp;&amp; !hasValue(formatOptions.timeZone) ){
+			formatOptions.timeZone = 'UTC';
 		}
 
-		return format(this.#date, definition, locale, type, options);
+		return format(this.#date, definition, locale, type, formatOptions);
 	}
 
 
 
 	/**
-	 * Return the current original JavaScript date object wrapped by SaneDate.
-	 * Use this to do special things.
+	 * Returns a copy of the wrapped JavaScript Date, for everything SaneDate does not offer.
 	 *
-	 * @returns {Date} the original JavaScript date object
+	 * @returns {Date} a new Date at the same moment
 	 *
 	 * @example
-	 * const d = new SaneDate();
-	 * const timezoneOffset = d.getVanillaDate().getTimezoneOffset();
-	 */
+	 * new SaneDate('2016-04-07T13:37:00Z').getVanillaDate().toISOString();
+	 * //=> '2016-04-07T13:37:00.000Z'
+	 **/
 	getVanillaDate(){
-		return this.#date;
+		return new Date(this.#date.getTime());
 	}
 
 
 
 	/**
-	 * Compares the date to another date in terms of placement on the time axis.
+	 * Compares the SaneDate with another date on the time axis.
 	 *
-	 * Returns a classical comparator value (-1/0/1), being -1 if the date is earlier than the parameter.
-	 * Normally checks date and time. Set "type" to "date" to only check date.
+	 * "date" compares only the calendar dates, read in this SaneDate's mode for both, so two local times on the same
+	 * local day are the same date.
 	 *
-	 * @param {Date|SaneDate|TypeDef_DateLike|string|number} initialValueOrSaneDate - anything compatible to
-	 *   the SaneDate constructor or a SaneDate instance
-	 * @param {"datetime"|"date"} [type='datetime'] - defines if time should be considered
-	 * @param {boolean} [withMilliseconds=true] - defines if milliseconds should be considered if type is "datetime"
-	 * @returns {number} -1 if this date is smaller/earlier, 0 if identical, 1 if this date is bigger/later
-	 * @throws {Error} if compare date is not usable
+	 * @param {Date|SaneDate|TypeDef_DateLike|string|number} initialValueOrSaneDate - a SaneDate, or anything the
+	 *   constructor takes as its first argument
+	 * @param {?("datetime"|"date")} [type='datetime'] - "date" to ignore the time of day
+	 * @param {?boolean} [withMilliseconds=true] - false to ignore milliseconds in a "datetime" comparison
+	 * @returns {number} -1 if this date is earlier, 0 if the same, 1 if later
+	 * @throws {Error} if the other date is not usable
+	 * @throws {Error} if type is neither "datetime" nor "date"
 	 *
+	 * @see isBefore
+	 * @see isAfter
+	 * @see isSame
 	 * @example
-	 * const d = new SaneDate();
-	 * if( d.compareTo('2016-04-07', 'date') === 0 ){
-	 *   alert('congratulations, that\'s the same date!');
-	 * }
-	 */
+	 * const opening = new SaneDate('2016-04-07T09:00:00');
+	 *
+	 * opening.compareTo('2016-04-07T18:00:00');
+	 * //=> -1
+	 *
+	 * opening.compareTo('2016-04-07T18:00:00', 'date');
+	 * //=> 0
+	 **/
 	compareTo(initialValueOrSaneDate, type='datetime', withMilliseconds=true){
-		type = orDefault(type, 'datetime', 'string');
+		const __methodName__ = 'compareTo';
+
+		type = orDefault(type, 'datetime', 'str');
 		withMilliseconds = orDefault(withMilliseconds, true, 'bool');
 
-		const
-			saneDate = new SaneDate(initialValueOrSaneDate),
-			dateCompareGetters = [
-				DATE_PART_SETTERS_AND_GETTERS.utc.year.getter,
-				DATE_PART_SETTERS_AND_GETTERS.utc.month.getter,
-				DATE_PART_SETTERS_AND_GETTERS.utc.date.getter,
-			],
-			timeCompareGetters = [
-				DATE_PART_SETTERS_AND_GETTERS.utc.hours.getter,
-				DATE_PART_SETTERS_AND_GETTERS.utc.minutes.getter,
-				DATE_PART_SETTERS_AND_GETTERS.utc.seconds.getter,
-			],
-			millisecondsCompareGetter = DATE_PART_SETTERS_AND_GETTERS.utc.milliseconds.getter
-		;
+		assert(
+			['datetime', 'date'].includes(type),
+			`${saneDateErrorPrefix(__methodName__)} | type must be "datetime" or "date"`
+		);
 
-		let compareGetters = [].concat(dateCompareGetters);
-		if( type === 'datetime' ){
-			compareGetters = compareGetters.concat(timeCompareGetters);
-			if( withMilliseconds ){
-				compareGetters = compareGetters.concat(millisecondsCompareGetter);
-			}
-		}
+		const otherDate = new SaneDate(initialValueOrSaneDate).getVanillaDate();
 
-		let ownValue, compareValue, comparator;
-		for( const compareGetter of compareGetters ){
-			ownValue = this.#date[compareGetter]();
-			compareValue = saneDate.getVanillaDate()[compareGetter]();
-			comparator = (ownValue &lt; compareValue)
-				? -1
-				: ((ownValue > compareValue) ? 1 : 0)
+		let ownValue, otherValue;
+		if( type === 'date' ){
+			const
+				ownParts = getDateParts(this.#date, this.#utc),
+				otherParts = getDateParts(otherDate, this.#utc)
 			;
-
-			if( comparator !== 0 ){
-				break;
-			}
+			ownValue = (ownParts.year * 10000) + (ownParts.month * 100) + ownParts.date;
+			otherValue = (otherParts.year * 10000) + (otherParts.month * 100) + otherParts.date;
+		} else {
+			const precision = withMilliseconds ? 1 : 1000;
+			ownValue = Math.floor(this.#date.getTime() / precision);
+			otherValue = Math.floor(otherDate.getTime() / precision);
 		}
 
-		return comparator;
+		return Math.sign(ownValue - otherValue);
 	}
 
 
 
 	/**
-	 * Returns if the SaneDate is earlier on the time axis than the comparison value.
+	 * Returns whether the SaneDate is earlier than another date.
 	 *
-	 * @param {Date|SaneDate|TypeDef_DateLike|string|number} initialValueOrSaneDate - anything compatible to the
-	 *   SaneDate constructor or a SaneDate instance
-	 * @param {"datetime"|"date"} [type='datetime'] - defines if time should be considered
-	 * @param {boolean} [withMilliseconds=true] - defines if milliseconds should be considered if type is "datetime"
-	 * @returns {boolean} true if SaneDate is earlier than compare value
-	 * @throws {Error} if compare date is not usable
+	 * @param {Date|SaneDate|TypeDef_DateLike|string|number} initialValueOrSaneDate - a SaneDate, or anything the
+	 *   constructor takes as its first argument
+	 * @param {?("datetime"|"date")} [type='datetime'] - "date" to ignore the time of day
+	 * @param {?boolean} [withMilliseconds=true] - false to ignore milliseconds in a "datetime" comparison
+	 * @returns {boolean} true if this date is earlier
+	 * @throws {Error} if the other date is not usable
 	 *
+	 * @see compareTo
 	 * @example
-	 * const now = new SaneDate();
-	 * const theFuture = now.clone().forward({days : 1, hours : 2, minutes : 3, seconds : 4, milliseconds : 5});
-	 * now.isBefore(theFuture)
+	 * new SaneDate('2016-04-07').isBefore('2016-04-08');
 	 * //=> true
-	 * theFuture.isBefore(now)
-	 * //=> false
-	 */
+	 **/
 	isBefore(initialValueOrSaneDate, type='datetime', withMilliseconds=true){
 		return this.compareTo(initialValueOrSaneDate, type, withMilliseconds) === -1;
 	}
@@ -1078,23 +1167,20 @@ class SaneDate {
 
 
 	/**
-	 * Returns if the SaneDate is later on the time axis than the comparison value.
+	 * Returns whether the SaneDate is later than another date.
 	 *
-	 * @param {Date|SaneDate|TypeDef_DateLike|string|number} initialValueOrSaneDate - anything compatible to the
-	 *   SaneDate constructor or a SaneDate instance
-	 * @param {"datetime"|"date"} [type='datetime'] - defines if time should be considered
-	 * @param {boolean} [withMilliseconds=true] - defines if milliseconds should be considered if type is "datetime"
-	 * @returns {boolean} true if SaneDate is later than compare value
-	 * @throws {Error} if compare date is not usable
+	 * @param {Date|SaneDate|TypeDef_DateLike|string|number} initialValueOrSaneDate - a SaneDate, or anything the
+	 *   constructor takes as its first argument
+	 * @param {?("datetime"|"date")} [type='datetime'] - "date" to ignore the time of day
+	 * @param {?boolean} [withMilliseconds=true] - false to ignore milliseconds in a "datetime" comparison
+	 * @returns {boolean} true if this date is later
+	 * @throws {Error} if the other date is not usable
 	 *
+	 * @see compareTo
 	 * @example
-	 * const now = new SaneDate();
-	 * const theFuture = now.clone().forward({days : 1, hours : 2, minutes : 3, seconds : 4, milliseconds : 5});
-	 * now.isAfter(theFuture)
+	 * new SaneDate('2016-04-07').isAfter('2016-04-08');
 	 * //=> false
-	 * theFuture.isAfter(now)
-	 * //=> true
-	 */
+	 **/
 	isAfter(initialValueOrSaneDate, type='datetime', withMilliseconds=true){
 		return this.compareTo(initialValueOrSaneDate, type, withMilliseconds) === 1;
 	}
@@ -1102,24 +1188,20 @@ class SaneDate {
 
 
 	/**
-	 * Returns if the SaneDate is at the same time as the comparison value.
+	 * Returns whether the SaneDate is at the same moment as another date, or on the same date.
 	 *
-	 * @param {Date|SaneDate|TypeDef_DateLike|string|number} initialValueOrSaneDate - anything compatible to the
-	 *   SaneDate constructor or a SaneDate instance
-	 * @param {"datetime"|"date"} [type='datetime'] - defines if time should be considered
-	 * @param {boolean} [withMilliseconds=true] - defines if milliseconds should be considered if type is "datetime"
-	 * @returns {boolean} true if SaneDate is at the same time as the compare value
-	 * @throws {Error} if compare date is not usable
+	 * @param {Date|SaneDate|TypeDef_DateLike|string|number} initialValueOrSaneDate - a SaneDate, or anything the
+	 *   constructor takes as its first argument
+	 * @param {?("datetime"|"date")} [type='datetime'] - "date" to ignore the time of day
+	 * @param {?boolean} [withMilliseconds=true] - false to ignore milliseconds in a "datetime" comparison
+	 * @returns {boolean} true if both are the same
+	 * @throws {Error} if the other date is not usable
 	 *
+	 * @see compareTo
 	 * @example
-	 * const now = new SaneDate();
-	 * const theFuture = now.clone();
-	 * now.isSame(theFuture)
+	 * new SaneDate('2016-04-07T09:00:00').isSame('2016-04-07T18:00:00', 'date');
 	 * //=> true
-	 * theFuture.forward({days : 1, hours : 2, minutes : 3, seconds : 4, milliseconds : 5});
-	 * theFuture.isSame(now)
-	 * //=> false
-	 */
+	 **/
 	isSame(initialValueOrSaneDate, type='datetime', withMilliseconds=true){
 		return this.compareTo(initialValueOrSaneDate, type, withMilliseconds) === 0;
 	}
@@ -1127,73 +1209,86 @@ class SaneDate {
 
 
 	/**
-	 * Move the date a defined offset to the past or the future.
+	 * Moves the date by an amount of a unit, or by several units at once; negative amounts move back.
 	 *
-	 * @param {"years"|"months"|"days"|"hours"|"minutes"|"seconds"|"milliseconds"|TypeDef_TimeOffset} part - the name
-	 *   of the date part to change, or a dictionary of part/amount pairs ({hours : -1, seconds : 30})
-	 * @param {number} [amount=0] - negative or positive integer defining the offset from the current date
-	 * @returns {SaneDate} the SaneDate instance
-	 * @throws {Error} on invalid part name
+	 * Years, months and days move by the calendar and keep the time of day, also across a change to daylight saving
+	 * time; hours and smaller units move by elapsed time. Several units apply from years down to milliseconds. In
+	 * local time, a calendar move that lands in an hour skipped by the change to daylight saving time moves on by the
+	 * skipped hour (02:30 becomes 03:30), so a long move never fails for that.
 	 *
+	 * Days roll over into the next months and years. Months and years that would land on a day the target month does
+	 * not have end on its last day instead (January 31 plus one month is February 28 or 29), unless allowOverflow lets
+	 * the date roll over into the next month, as a JavaScript Date does (March 2 or 3).
+	 *
+	 * @param {TypeDef_TimeUnit|TypeDef_TimeOffset} unitOrOffsets - the unit to move by, or amounts by unit
+	 * @param {?number} [amount=0] - the amount, an integer; ignored with amounts by unit
+	 * @param {?boolean} [allowOverflow=false] - true to let month and year moves roll over into the next month
+	 * @returns {SaneDate} the SaneDate itself, moved
+	 * @throws {Error} if a unit is unknown or an amount is no integer
+	 * @throws {Error} if the result is outside the years 0 to 9999
+	 *
+	 * @see forward
+	 * @see backward
 	 * @example
-	 * let d = new SaneDate();
-	 * d = d.move('years', 10).move('milliseconds', -1);
-	 */
-	move(part, amount=0){
-		const __methodName__ = 'move;'
-
-		amount = orDefault(amount, 0, 'int');
-
+	 * const invoice = new SaneDate('2016-01-31T10:00:00Z', null, null, null, null, null, null, true);
+	 *
+	 * invoice.move('months', 1).getIsoString();
+	 * //=> '2016-02-29T10:00:00Z'
+	 *
+	 * invoice.move({days : -1, hours : 2}).getIsoString();
+	 * //=> '2016-02-28T12:00:00Z'
+	 *
+	 * new SaneDate('2016-01-31T10:00:00Z', null, null, null, null, null, null, true)
+	 *   .move('months', 1, true).getIsoDateString();
+	 * //=> '2016-03-02'
+	 **/
+	move(unitOrOffsets, amount=0, allowOverflow=false){
 		const
-			settersAndGetters = DATE_PART_SETTERS_AND_GETTERS.utc,
-			parts = ['years', 'months', 'days', 'hours', 'minutes', 'seconds', 'milliseconds']
+			__methodName__ = 'move',
+			offsets = normalizeMoveOffsets(unitOrOffsets, amount, __methodName__)
 		;
-		let partDict = {};
 
-		if( !isPlainObject(part) ){
-			partDict[part] = amount;
-		} else {
-			partDict = part;
-		}
+		allowOverflow = orDefault(allowOverflow, false, 'bool');
 
-		Object.keys(partDict).forEach(part => {
-			assert(
-				parts.includes(part),
-				`${MODULE_NAME}:${this.#__className__}.${__methodName__} | part must be one of ${parts.join(', ')}, is "${part}"`
-			);
-		});
+		let movedDate = new Date(this.#date.getTime());
+		Object.entries(MOVE_UNITS).filter(([unit]) => offsets[unit] !== undefined).forEach(([unit, definition]) => {
+			const unitAmount = offsets[unit];
 
-		Object.entries(partDict).forEach(([part, amount]) => {
-			switch( part ){
-				case 'years':
-					this.#date[settersAndGetters.year.setter](this.#date[settersAndGetters.year.getter]() + amount);
-				break;
+			if( unitAmount === 0 ) return;
 
-				case 'months':
-					this.#date[settersAndGetters.month.setter](this.#date[settersAndGetters.month.getter]() + amount);
-				break;
+			if( !definition.isCalendarUnit ){
+				movedDate = new Date(movedDate.getTime() + (unitAmount * definition.ms));
+			} else if( unit === 'days' ){
+				const datePart = this.#utc ? 'UTCDate' : 'Date';
+				movedDate[`set${datePart}`](movedDate[`get${datePart}`]() + unitAmount);
+			} else {
+				const
+					parts = getDateParts(movedDate, this.#utc),
+					monthIndex = (parts.year * 12) + (parts.month - 1) + ((unit === 'years') ? unitAmount * 12 : unitAmount),
+					targetYear = Math.floor(monthIndex / 12),
+					targetMonth = (monthIndex - (targetYear * 12)) + 1,
+					dayCount = getDaysInMonth(targetYear, targetMonth)
+				;
 
-				case 'days':
-					this.#date[settersAndGetters.date.setter](this.#date[settersAndGetters.date.getter]() + amount);
-				break;
-
-				case 'hours':
-					this.#date[settersAndGetters.hours.setter](this.#date[settersAndGetters.hours.getter]() + amount);
-				break;
-
-				case 'minutes':
-					this.#date[settersAndGetters.minutes.setter](this.#date[settersAndGetters.minutes.getter]() + amount);
-				break;
-
-				case 'seconds':
-					this.#date[settersAndGetters.seconds.setter](this.#date[settersAndGetters.seconds.getter]() + amount);
-				break;
-
-				case 'milliseconds':
-					this.#date[settersAndGetters.milliseconds.setter](this.#date[settersAndGetters.milliseconds.getter]() + amount);
-				break;
+				const prefix = this.#utc ? 'UTC' : '';
+				movedDate[`set${prefix}FullYear`](
+					targetYear,
+					targetMonth - 1,
+					allowOverflow ? parts.date : Math.min(parts.date, dayCount)
+				);
 			}
 		});
+
+		assert(!isNaN(movedDate.getTime()), `${saneDateErrorPrefix(__methodName__)} | the move gives no valid date`);
+
+		const previousDate = this.#date;
+		this.#date = movedDate;
+		try {
+			this.#assertYearRange(__methodName__);
+		} catch(error){
+			this.#date = previousDate;
+			throw error;
+		}
 
 		return this;
 	}
@@ -1201,418 +1296,237 @@ class SaneDate {
 
 
 	/**
-	 * Moves the date's time forward a certain offset.
+	 * Moves the date forward, as `move` does with positive amounts.
 	 *
-	 * @param {"years"|"months"|"days"|"hours"|"minutes"|"seconds"|"milliseconds"|TypeDef_TimeOffset} part - the name
-	 *   of the date part to change or a dictionary of part/amount pairs ({hours : 1, seconds : 30})
-	 * @param {number} [amount=0] - integer defining the positive offset from the current date,
-	 *   a negative value is treated as an error
-	 * @returns {SaneDate} the SaneDate instance
-	 * @throws {Error} on invalid part name or negative amount
+	 * @param {TypeDef_TimeUnit|TypeDef_TimeOffset} unitOrOffsets - the unit to move by, or amounts by unit
+	 * @param {?number} [amount=0] - the amount, a positive integer or 0; ignored with amounts by unit
+	 * @param {?boolean} [allowOverflow=false] - true to let month and year moves roll over into the next month
+	 * @returns {SaneDate} the SaneDate itself, moved
+	 * @throws {Error} if a unit is unknown, or an amount is no integer or negative
+	 * @throws {Error} if the result is outside the years 0 to 9999
 	 *
+	 * @see move
+	 * @see backward
 	 * @example
-	 * let d = new SaneDate();
-	 * d = d.forward('hours', 8);
-	 */
-	forward(part, amount=0){
+	 * new SaneDate('2016-04-07T22:00:00Z', null, null, null, null, null, null, true)
+	 *   .forward({days : 1, hours : 8})
+	 *   .getIsoString();
+	 * //=> '2016-04-09T06:00:00Z'
+	 **/
+	forward(unitOrOffsets, amount=0, allowOverflow=false){
 		const
 			__methodName__ = 'forward',
-			amountMustBePositiveMessage = 'amount must be >= 0'
+			offsets = normalizeMoveOffsets(unitOrOffsets, amount, __methodName__)
 		;
 
-		part = `${part}`;
-		amount = orDefault(amount, 0, 'int');
+		Object.values(offsets).forEach(unitAmount => {
+			assert(unitAmount >= 0, `${saneDateErrorPrefix(__methodName__)} | amounts must be >= 0`);
+		});
 
-		let partDict = {};
-		if( !isPlainObject(part) ){
-			assert(
-				amount >= 0,
-				`${MODULE_NAME}:${this.#__className__}.${__methodName__} | ${amountMustBePositiveMessage}`
-			);
-			partDict[part] = amount;
-		} else {
-			partDict = part;
-			Object.entries(partDict).forEach(([part, amount]) => {
-				amount = parseInt(amount, 10);
-				assert(
-					amount >= 0,
-					`${MODULE_NAME}:${this.#__className__}.${__methodName__} | ${amountMustBePositiveMessage}`
-				);
-				partDict[part] = amount;
-			});
-		}
-
-		return this.move(partDict);
+		return this.move(offsets, null, allowOverflow);
 	}
 
 
 
 	/**
-	 * Moves the date's time backward a certain offset.
+	 * Moves the date back, as `move` does with negative amounts.
 	 *
-	 * @param {"years"|"months"|"days"|"hours"|"minutes"|"seconds"|"milliseconds"|TypeDef_TimeOffset} part - the name
-	 *   of the date part to change or a dictionary of part/amount pairs ({hours : 1, seconds : 30})
-	 * @param {number} [amount=0] - integer defining the negative offset from the current date,
-	 *   a negative value is treated as an error
-	 * @returns {SaneDate} the SaneDate instance
-	 * @throws {Error} on invalid part name or negative amount
+	 * @param {TypeDef_TimeUnit|TypeDef_TimeOffset} unitOrOffsets - the unit to move by, or amounts by unit
+	 * @param {?number} [amount=0] - the amount to move back, a positive integer or 0; ignored with amounts by unit
+	 * @param {?boolean} [allowOverflow=false] - true to let month and year moves roll over into the next month
+	 * @returns {SaneDate} the SaneDate itself, moved
+	 * @throws {Error} if a unit is unknown, or an amount is no integer or negative
+	 * @throws {Error} if the result is outside the years 0 to 9999
 	 *
+	 * @see move
+	 * @see forward
 	 * @example
-	 * let d = new SaneDate();
-	 * d = d.backward('years', 1000);
-	 */
-	backward(part, amount=0){
+	 * new SaneDate('2016-03-31T12:00:00Z', null, null, null, null, null, null, true)
+	 *   .backward('months', 1)
+	 *   .getIsoDateString();
+	 * //=> '2016-02-29'
+	 **/
+	backward(unitOrOffsets, amount=0, allowOverflow=false){
 		const
 			__methodName__ = 'backward',
-			amountMustBePositiveMessage = 'amount must be >= 0'
+			offsets = normalizeMoveOffsets(unitOrOffsets, amount, __methodName__)
 		;
 
-		part = `${part}`;
-		amount = orDefault(amount, 0, 'int');
+		Object.entries(offsets).forEach(([unit, unitAmount]) => {
+			assert(unitAmount >= 0, `${saneDateErrorPrefix(__methodName__)} | amounts must be >= 0`);
+			offsets[unit] = (unitAmount === 0) ? 0 : -unitAmount;
+		});
 
-		let partDict = {};
-		if( !isPlainObject(part) ){
-			assert(
-				amount >= 0,
-				`${MODULE_NAME}:${this.#__className__}.${__methodName__} | ${amountMustBePositiveMessage}`
-			);
-			partDict[part] = (amount === 0) ? 0 : -amount;
-		} else {
-			partDict = part;
-			Object.entries(partDict).forEach(([part, amount]) => {
-				assert(
-					amount >= 0,
-					`${MODULE_NAME}:${this.#__className__}.${__methodName__} | ${amountMustBePositiveMessage}`
-				);
-				partDict[part] = (amount === 0) ? 0 : -amount;
-			});
-		}
-
-		return this.move(partDict);
+		return this.move(offsets, null, allowOverflow);
 	}
 
 
 
 	/**
-	 * Calculates a time delta between the SaneDate and a comparison value.
+	 * Returns the time between the SaneDate and another date, split into units from the largest one asked for down to
+	 * milliseconds.
 	 *
-	 * The result is a plain object with the delta's units up to the defined "largestUnit". All values are integers.
-	 * The largest unit is days, since above neither months nor years are calculable via a fixed divisor and therefore
-	 * useless (since months vary from 28 to 31 days and years vary between 365 and 366 days, so both are not a fixed
-	 * unit).
+	 * Days are the largest unit, since months and years have no fixed length; a day is 24 hours. By default, the
+	 * span counts the same either way; with relative, it is negative where the other date is later.
 	 *
-	 * By default, the order does not matter, and only the absolute value is used, but you can change this
-	 * through the parameter "relative", which by setting this to true, will include "-", if the comparison value
-	 * is in the future.
-	 *
-	 * @param {Date|SaneDate|TypeDef_DateLike|string|number} initialValueOrSaneDate - anything compatible to the
-	 *   SaneDate constructor or a SaneDate instance
-	 * @param {string} [largestUnit='days'] - the largest time unit to differentiate in the result
-	 * @param {boolean} [relative=false] - if true, returns negative values if first parameter is later than this date
-	 *   (this adheres to the order defined by compareTo)
-	 * @returns {TypeDef_TimeDelta} time delta object in the format
-	 *   {days : 1, hours : 2, minutes : 3, seconds : 4, milliseconds : 5} (keys depending on "largestUnit")
-	 * @throws {Error} on unknown "largestUnit" or incompatible comparison value
+	 * @param {Date|SaneDate|TypeDef_DateLike|string|number} initialValueOrSaneDate - a SaneDate, or anything the
+	 *   constructor takes as its first argument
+	 * @param {?("days"|"hours"|"minutes"|"seconds"|"milliseconds")} [largestUnit='days'] - the largest unit in the
+	 *   result
+	 * @param {?boolean} [relative=false] - true for negative amounts where the other date is later
+	 * @returns {TypeDef_TimeDelta} the span by unit, such as {days : 1, hours : 2, minutes : 3, seconds : 4,
+	 *   milliseconds : 5}
+	 * @throws {Error} if the other date is not usable
+	 * @throws {Error} if largestUnit is unknown
 	 *
 	 * @see compareTo
 	 * @example
-	 * const now = new SaneDate();
-	 * const theFuture = now.clone().forward({days : 1, hours : 2, minutes : 3, seconds : 4, milliseconds : 5});
-	 * now.getDelta(theFuture)
+	 * const start = new SaneDate('2016-04-07T10:00:00Z');
+	 *
+	 * start.getDelta('2016-04-08T12:03:04.005Z');
 	 * //=> {days : 1, hours : 2, minutes : 3, seconds : 4, milliseconds : 5}
-	 * now.getDelta(theFuture, 'hours', true)
+	 *
+	 * start.getDelta('2016-04-08T12:03:04.005Z', 'hours', true);
 	 * //=> {hours : -26, minutes : -3, seconds : -4, milliseconds : -5}
-	 */
+	 **/
 	getDelta(initialValueOrSaneDate, largestUnit='days', relative=false){
-		const __methodName__ = 'getDelta';
+		const
+			__methodName__ = 'getDelta',
+			deltaUnits = Object.keys(DELTA_UNITS)
+		;
 
-		const saneDate = new SaneDate(initialValueOrSaneDate);
-		largestUnit = orDefault(largestUnit, 'days', 'string');
-		assert(
-			['days', 'hours', 'minutes', 'seconds', 'milliseconds'].includes(largestUnit),
-			`${MODULE_NAME}:${this.#__className__}.${__methodName__} | unknown largest unit`
-		);
+		largestUnit = orDefault(largestUnit, 'days', 'str');
 		relative = orDefault(relative, false, 'bool');
 
-		const parts = {};
-		let delta = relative
-			? (this.#date.getTime() - saneDate.#date.getTime())
-			: Math.abs(this.#date.getTime() - saneDate.#date.getTime())
-		;
-		const negativeDelta = delta &lt; 0;
-		delta = Math.abs(delta);
-
-		if( largestUnit === 'days' ){
-			parts.days = Math.floor(delta / 1000 / 60 / 60 / 24);
-			delta -= parts.days * 1000 * 60 * 60 * 24;
-			largestUnit = 'hours';
-		}
-
-		if( largestUnit === 'hours' ){
-			parts.hours = Math.floor(delta / 1000 / 60 / 60);
-			delta -= parts.hours * 1000 * 60 * 60;
-			largestUnit = 'minutes';
-		}
-
-		if( largestUnit === 'minutes' ){
-			parts.minutes = Math.floor(delta / 1000 / 60);
-			delta -= parts.minutes * 1000 * 60;
-			largestUnit = 'seconds';
-		}
-
-		if( largestUnit === 'seconds' ){
-			parts.seconds = Math.floor(delta / 1000);
-			delta -= parts.seconds * 1000;
-			largestUnit = 'milliseconds';
-		}
-
-		if( largestUnit === 'milliseconds' ){
-			parts.milliseconds = delta;
-		}
-
-		if( negativeDelta ){
-			for( const partName in parts ){
-				parts[partName] = (parts[partName] === 0) ? 0 : -parts[partName];
-			}
-		}
-
-		return parts;
-	}
-
-
-
-	/**
-	 * Returns a copy of the current SaneDate.
-	 * Can be very handy for creating dates based on another with an offset.
-	 * Keeps UTC mode.
-	 *
-	 * @returns {SaneDate} copy of current SaneDate instance
-	 *
-	 * @example
-	 * const d = new SaneDate();
-	 * const theFuture = d.clone().forward('hours', 8);
-	 **/
-	clone(){
-		const clonedSaneDate = new SaneDate(new Date(this.getVanillaDate().getTime()));
-		clonedSaneDate.utc = this.#utc;
-		return clonedSaneDate;
-	}
-
-
-
-	/**
-	 * Adds leading zeroes to values, which are not yet of a defined expected length.
-	 *
-	 * @param {string|number} value - the value to pad
-	 * @param {number} [digitCount=2] - the number of digits, the result has to have at least
-	 * @returns {string} the padded value
-	 *
-	 * @private
-	 * @example
-	 * this.#padWithZero(1, 4)
-	 * //=> '0001'
-	 */
-	#padWithZero(value, digitCount=2){
-		return pad(`${value}`, '0', digitCount);
-	}
-
-
-
-	/**
-	 * Tries to parse an ISO string (or at least, something resembling an ISO string) into a date.
-	 *
-	 * The basic idea of this method is that it is supposed to be fairly forgiving, as long as the info is there,
-	 * even in a little wonky notation, this should result in a successfully created SaneDate.
-	 *
-	 * @param {string} isoString - something resembling an ISO string, that we can create a date from
-	 * @returns {Date} the date created from the given ISO string
-	 * @throws {Error} if isoString is not usable
-	 *
-	 * @private
-	 * @example
-	 * this.#parseIsoString('2018-02-28T13:37:00')
-	 * this.#parseIsoString('1-2-3 4:5:6.7')
-	 */
-	#parseIsoString(isoString){
-		const
-			__methodName__ = '#parseIsoString',
-			unparsableIsoStringMessage = 'ISO string not parsable'
-		;
-
-		isoString = `${isoString}`;
-
-		let
-			year = 1970,
-			month = 1,
-			date = 1,
-			hours = 0,
-			minutes = 0,
-			seconds = 0,
-			milliseconds = 0,
-			timezoneOffset = 0,
-			utc = false
-		;
-
-		let isoStringParts = isoString.split('T');
-		if( isoStringParts.length === 1 ){
-			isoStringParts = isoStringParts[0].split(' ');
-		}
-
-
-		// date parts
-
-		const isoStringDateParts = isoStringParts[0].split('-');
-		year = isoStringDateParts[0];
-		if( isoStringDateParts.length >= 2 ){
-			month = isoStringDateParts[1];
-		}
-		if( isoStringDateParts.length >= 3 ){
-			date = isoStringDateParts[2];
-		}
-
-
-		// time parts
-
-		if( isoStringParts.length >= 2 ){
-
-			// timezone
-
-			let	isoStringTimezoneParts = isoStringParts[1].split('Z');
-			if( isoStringTimezoneParts.length >= 2 ){
-				utc = true;
-			} else {
-				let offsetFactor = 0;
-				if( isoStringTimezoneParts[0].includes('+') ){
-					offsetFactor = -1;
-					isoStringTimezoneParts = isoStringTimezoneParts[0].split('+');
-				} else if( isoStringTimezoneParts[0].includes('-') ){
-					offsetFactor = 1;
-					isoStringTimezoneParts = isoStringTimezoneParts[0].split('-');
-				}
-
-				if( isoStringTimezoneParts.length >= 2 ){
-					const isoStringTimezoneTimeParts = isoStringTimezoneParts[1].split(':');
-
-					if( isoStringTimezoneTimeParts.length >= 2 ){
-						timezoneOffset += parseInt(isoStringTimezoneTimeParts[0], 10) * 60;
-						timezoneOffset += parseInt(isoStringTimezoneTimeParts[1], 10);
-					} else if( isoStringTimezoneTimeParts[0].length >= 3 ){
-						timezoneOffset += parseInt(isoStringTimezoneTimeParts[0].slice(0, 2), 10) * 60;
-						timezoneOffset += parseInt(isoStringTimezoneTimeParts[1].slice(2), 10);
-					} else {
-						timezoneOffset += parseInt(isoStringTimezoneTimeParts[0], 10) * 60;
-					}
-					timezoneOffset *= offsetFactor;
-
-					assert(
-						!isNaN(timezoneOffset),
-						`${MODULE_NAME}:${this.#__className__}.${__methodName__} | invalid timezone "${isoStringTimezoneParts[1]}"`
-					);
-				}
-			}
-
-
-			// hours and minutes
-
-			const isoStringTimeParts = isoStringTimezoneParts[0].split(':');
-			hours = isoStringTimeParts[0];
-			if( isoStringTimeParts.length >= 2 ){
-				minutes = isoStringTimeParts[1];
-			}
-
-
-			// seconds and milliseconds
-
-			if( isoStringTimeParts.length >= 3 ){
-				const isoStringSecondsParts = isoStringTimeParts[2].split('.');
-
-				seconds = isoStringSecondsParts[0];
-
-				if( isoStringSecondsParts.length >= 2 ){
-					milliseconds = isoStringSecondsParts[1];
-
-					if( milliseconds.length > 3 ){
-						milliseconds = milliseconds.slice(0, 3);
-					} else if( milliseconds.length === 2 ){
-						milliseconds = `${parseInt(milliseconds, 10) * 10}`;
-					} else if( milliseconds.length === 1 ){
-						milliseconds = `${parseInt(milliseconds, 10) * 100}`;
-					}
-				}
-			}
-		}
-
-
-		// date construction
-
-		const saneDate = new SaneDate();
-		saneDate.utc = utc || (timezoneOffset !== 0);
-		try {
-			saneDate.year = year;
-			saneDate.month = month;
-			saneDate.date = date;
-			saneDate.hours = hours;
-			saneDate.minutes = minutes;
-			saneDate.seconds = seconds;
-			saneDate.milliseconds = milliseconds;
-		} catch {
-			throw Error(`${MODULE_NAME}:${this.#__className__}.${__methodName__} | ${unparsableIsoStringMessage} "${isoString}"`);
-		}
-		saneDate.move('minutes', timezoneOffset);
-
-		return saneDate.getVanillaDate();
-	}
-
-
-
-	/**
-	 * Tries to change a part of the date and makes sure that this change does not trigger automagic and only
-	 * leads to exactly the change we wanted to do and nothing else.
-	 *
-	 * @param {"year"|"month"|"date"|"hours"|"minutes"|"seconds"|"milliseconds"} part - the date part to change
-	 * @param {number} value - the new value to set
-	 * @returns {SaneDate} the SaneDate instance
-	 *
-	 * @private
-	 */
-	#tryDatePartChange(part, value){
-		const __methodName__ = '#tryDatePartChange';
-
-		const
-			newDate = this.clone().getVanillaDate(),
-			settersAndGetters = this.#utc
-				? DATE_PART_SETTERS_AND_GETTERS.utc
-				: DATE_PART_SETTERS_AND_GETTERS.local
-			,
-			allDatePartGetters = Object.values(settersAndGetters).map(methods => methods.getter)
-		;
-
-		newDate[settersAndGetters[part].setter](value);
-
-		let sideEffect = false;
-		for( const datePartGetter of allDatePartGetters ){
-			if( datePartGetter !== settersAndGetters[part].getter){
-				sideEffect ||= this.#date[datePartGetter]() !== newDate[datePartGetter]();
-			}
-
-			if( sideEffect ){
-				break;
-			}
-		}
-
 		assert(
-			(newDate[settersAndGetters[part].getter]() === value) &amp;&amp; !sideEffect,
-			`${MODULE_NAME}:${this.#__className__}.${__methodName__} | date part change "${part} = ${value}" is invalid or has side effects`
+			deltaUnits.includes(largestUnit),
+			`${saneDateErrorPrefix(__methodName__)} | largest unit must be one of ${deltaUnits.join(', ')}`
 		);
 
-		this.#date = newDate;
+		const
+			difference = this.#date.getTime() - new SaneDate(initialValueOrSaneDate).getVanillaDate().getTime(),
+			sign = (relative &amp;&amp; (difference &lt; 0)) ? -1 : 1,
+			delta = {}
+		;
 
-		return this;
+		let remainder = Math.abs(difference);
+		deltaUnits.slice(deltaUnits.indexOf(largestUnit)).forEach(unit => {
+			const unitAmount = Math.floor(remainder / DELTA_UNITS[unit]);
+
+			remainder -= unitAmount * DELTA_UNITS[unit];
+			// no -0 for units without anything
+			delta[unit] = (unitAmount === 0) ? 0 : sign * unitAmount;
+		});
+
+		return delta;
+	}
+
+
+
+	/**
+	 * Returns a copy of the SaneDate, in the same mode, to move or change without touching the original.
+	 *
+	 * @returns {SaneDate} the copy
+	 *
+	 * @example
+	 * const start = new SaneDate('2016-04-07T10:00:00Z', null, null, null, null, null, null, true);
+	 * const end = start.clone().forward('hours', 8);
+	 *
+	 * [start.hours, end.hours];
+	 * //=> [10, 18]
+	 **/
+	clone(){
+		return new SaneDate(this, null, null, null, null, null, null, this.#utc);
+	}
+
+
+
+	/**
+	 * Reads a part of the date in the SaneDate's mode.
+	 *
+	 * @param {string} part - a key of DATE_PARTS
+	 * @returns {number} the part's value, the month 1 to 12
+	 **/
+	#getPart(part){
+		return getDateParts(this.#date, this.#utc)[part];
+	}
+
+
+
+	/**
+	 * Reads the day of the week in the SaneDate's mode, as an index of WEEK_DAY_NAMES. Date counts from Sunday, the
+	 * names start with Monday.
+	 *
+	 * @returns {number} the day of the week, 0 for Monday to 6 for Sunday
+	 **/
+	#getWeekDayIndex(){
+		return ((this.#utc ? this.#date.getUTCDay() : this.#date.getDay()) + 6) % 7;
+	}
+
+
+
+	/**
+	 * Changes a part of the date in the SaneDate's mode, refusing every change that ends up anywhere else than
+	 * written, such as February 30.
+	 *
+	 * @param {string} part - a key of DATE_PARTS
+	 * @param {*} value - the new value
+	 * @throws {Error} if the value is no integer in the part's range, or the change gives no existing date
+	 **/
+	#setPart(part, value){
+		this.#assertPartValue(part, value, part);
+
+		const changedDate = createDateFromParts(
+			{...getDateParts(this.#date, this.#utc), [part] : value},
+			this.#utc,
+			getOffsetMinutes(this.#date)
+		);
+
+		assert(
+			hasValue(changedDate),
+			`${saneDateErrorPrefix(part)} | the change to ${value} gives no existing date`
+		);
+
+		this.#date = changedDate;
+	}
+
+
+
+	/**
+	 * Checks that a value fits a part: an integer within the part's range.
+	 *
+	 * @param {string} part - a key of DATE_PARTS
+	 * @param {*} value - the value to check
+	 * @param {string} methodName - the public member's name, for error messages
+	 * @throws {Error} if the value does not fit
+	 **/
+	#assertPartValue(part, value, methodName){
+		const {min, max} = DATE_PARTS[part];
+
+		assert(
+			isInt(value) &amp;&amp; (value >= min) &amp;&amp; (value &lt;= max),
+			`${saneDateErrorPrefix(methodName)} | ${part} must be an integer from ${min} to ${max}, is ${value}`
+		);
+	}
+
+
+
+	/**
+	 * Checks that the date's year, in the SaneDate's mode, is within 0 to 9999.
+	 *
+	 * @param {string} methodName - the public member's name, for error messages
+	 * @throws {Error} if the year is outside
+	 **/
+	#assertYearRange(methodName){
+		const year = this.#getPart('year');
+
+		assert(
+			(year >= DATE_PARTS.year.min) &amp;&amp; (year &lt;= DATE_PARTS.year.max),
+			`${saneDateErrorPrefix(methodName)} | year must be from 0 to 9999, is ${year}`
+		);
 	}
 
 }
-
-export {SaneDate};
 </code></pre>
         </article>
     </section>
@@ -1629,7 +1543,7 @@ export {SaneDate};
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Dec 18 2026 10:38:37 GMT+0000 (Coordinated Universal Time)
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Dec 18 2026 14:23:22 GMT+0000 (Coordinated Universal Time)
 </footer>
 
 <script> prettyPrint(); </script>

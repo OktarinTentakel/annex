@@ -42,7 +42,7 @@
  *
  * @param {number|string} value - the value to encode
  * @param {?(number|string|Array<string>)} [baseOrAlphabet=64] - the base, an integer from 2 to 64 (3 with chunks), or
- *   the alphabet's characters, 2 to 64 of them (3 with chunks)
+ *   the alphabet's characters, 2 to 64 of them (3 with chunks), without "{", "}" and "-", which mark numbers
  * @param {?boolean} [useCharacterMap=false] - true to encode with a character map instead of numerically
  * @param {?boolean} [useChunks=false] - true to encode numerically in chunks, separated by the alphabet's first
  *   character
@@ -100,7 +100,7 @@ export declare function toBaseX(value: number | string, baseOrAlphabet?: (number
  *
  * @param {number|string} value - the value to decode, a number may be marked with braces
  * @param {?(number|string|Array<string>)} [baseOrAlphabet=64] - the base, an integer from 2 to 64 (3 with chunks), or
- *   the alphabet's characters, 2 to 64 of them (3 with chunks)
+ *   the alphabet's characters, 2 to 64 of them (3 with chunks), without "{", "}" and "-", which mark numbers
  * @param {?boolean} [useCharacterMap=false] - true if the value was encoded with a character map
  * @param {?boolean} [useChunks=false] - true if the value was encoded in chunks
  * @param {?boolean} [valueIsNumber=false] - true to decode the value as a number

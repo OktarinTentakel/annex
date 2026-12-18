@@ -88,16 +88,22 @@ const STYLE_PROPERTIES = {
 /**
  * Turns a style key into the CSS property name setProperty expects: camelCase becomes kebab-case, a leading
  * uppercase vendor name a prefix (`WebkitTransition` and `webkitTransition` to `-webkit-transition`, `msTransform` to
- * `-ms-transform`). Custom properties stay as they are, since their names are case-sensitive.
+ * `-ms-transform`), every other name lower case, as setProperty would make it (`Color` to `color`). Custom
+ * properties stay as they are, since their names are case-sensitive.
  *
  * @param {string} key - the key as given in a styles object
  * @returns {string} the CSS property name
  * @private
  **/
 function toPropertyName(key){
-	if( key.startsWith('--') || !(/[A-Z]/).test(key) ) return key;
+	if( key.startsWith('--') ) return key;
 
-	const name = key.replace(/[A-Z]/g, character => `-${character.toLowerCase()}`);
+	// a key with a hyphen is a CSS name in any case ("Background-Color")
+	if( key.includes('-') ) return key.toLowerCase();
+
+	// one without is camelCase or a single word ("Color"), so only an uppercase letter after a lowercase one or a
+	// digit starts a word
+	const name = key.replace(/([a-z\d])([A-Z])/g, '$1-$2').toLowerCase();
 
 	return (/^(webkit|moz|ms|o|khtml)-/).test(name) ? `-${name}` : name;
 }

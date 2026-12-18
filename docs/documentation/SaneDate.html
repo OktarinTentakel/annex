@@ -28,7 +28,20 @@
 
 <header>
     
-        <h2>SaneDate</h2>
+        <h2>
+            <span class="ancestors"><a href="Dates_SaneDate.html">Dates:SaneDate</a>.</span>SaneDate</h2>
+        
+            <div class="class-description"><p>A date that does what it says, or throws: a wrapper around a JavaScript Date, without its silent rollovers.</p>
+<p>A SaneDate works in local time by default, or in UTC with <code>utc</code> set; its parts and ISO strings always speak in that
+mode. The parts are properties to read and set: <code>year</code> (0 to 9999), <code>month</code> (1 to 12, not 0 to 11), <code>date</code> (the
+day of the month), <code>hours</code>, <code>minutes</code>, <code>seconds</code> and <code>milliseconds</code>.</p>
+<p>Every change that would end up somewhere else than written throws: February 30, a month of 13, a local time skipped
+by daylight saving time. Dates often end up in contracts, and a date that silently moved is worse than an error.
+Only <code>move</code> rolls over on purpose: by days into the next months, by months to the end of a shorter month, and past
+an hour skipped by daylight saving time.</p>
+<p>ISO strings are read forgivingly: <code>'1-2-3 4:5:6.7'</code> is fine, and <code>getIsoString()</code> writes it back as
+<code>'0001-02-03T04:05:06.700+…'</code>. A string without offset is local time; with &quot;Z&quot; or an offset it is that moment,
+shown in the SaneDate's mode.</p></div>
         
     
 </header>
@@ -39,15 +52,20 @@
         
 
     
+    <h2>Constructor</h2>
+    
 
-    <h4 class="name" id="SaneDate"><span class="type-signature"></span>new SaneDate<span class="signature">(initialValueOrYear<span class="signature-attributes">opt</span>, month<span class="signature-attributes">opt, nullable</span>, date<span class="signature-attributes">opt, nullable</span>, hours<span class="signature-attributes">opt, nullable</span>, minutes<span class="signature-attributes">opt, nullable</span>, seconds<span class="signature-attributes">opt, nullable</span>, milliseconds<span class="signature-attributes">opt, nullable</span>, utc<span class="signature-attributes">opt</span>)</span><span class="type-signature"></span></h4>
+    <h4 class="name" id="SaneDate"><span class="type-signature"></span>new SaneDate<span class="signature">(initialValueOrYear<span class="signature-attributes">opt, nullable</span>, month<span class="signature-attributes">opt, nullable</span>, date<span class="signature-attributes">opt, nullable</span>, hours<span class="signature-attributes">opt, nullable</span>, minutes<span class="signature-attributes">opt, nullable</span>, seconds<span class="signature-attributes">opt, nullable</span>, milliseconds<span class="signature-attributes">opt, nullable</span>, utc<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"></span></h4>
 
     
 
 
 
 <div class="description">
-    <p>Creates a new SaneDate, either based on Date.now(), a given initial value, or given date parts.</p>
+    <p>Creates a SaneDate from a date, an ISO string, a timestamp or parts; without arguments, the current moment.</p>
+<p>Parts given after the first argument replace those of the initial value. A number as the first argument is a
+timestamp alone, but the year when parts follow; without an initial value, missing parts are those of
+1970-01-01 00:00. The parts are read in the mode <code>utc</code> sets.</p>
 </div>
 
 
@@ -118,6 +136,8 @@
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -131,11 +151,9 @@
                 </td>
             
 
-            <td class="description last"><p>something, that can be used
-to construct an initial value, this may be a vanilla JS Date, a SaneDate, a parsable string, a unix timestamp
-or an object implementing a &quot;toISOString&quot;/&quot;toIsoString&quot;/&quot;getISOString&quot;/&quot;getIsoString&quot; method;
-if this is a number, it will be treated as the year between 0 and 9999, if any other parameter is set as well;
-if nullish and all other parameters are not set either, the initial value is Date.now()</p></td>
+            <td class="description last"><p>a Date or SaneDate (copied),
+an ISO string, an object with an ISO string method, a timestamp in milliseconds, or, with parts following,
+the year</p></td>
         </tr>
 
     
@@ -176,7 +194,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
                 </td>
             
 
-            <td class="description last"><p>month between 1 and 12, to set in initial value</p></td>
+            <td class="description last"><p>the month, 1 to 12</p></td>
         </tr>
 
     
@@ -217,7 +235,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
                 </td>
             
 
-            <td class="description last"><p>date between 1 and 31, to set in initial value</p></td>
+            <td class="description last"><p>the day of the month, 1 to 31</p></td>
         </tr>
 
     
@@ -258,7 +276,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
                 </td>
             
 
-            <td class="description last"><p>hours between 0 and 23, to set in initial value</p></td>
+            <td class="description last"><p>the hours, 0 to 23</p></td>
         </tr>
 
     
@@ -299,7 +317,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
                 </td>
             
 
-            <td class="description last"><p>minutes between 0 and 59, to set in initial value</p></td>
+            <td class="description last"><p>the minutes, 0 to 59</p></td>
         </tr>
 
     
@@ -340,7 +358,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
                 </td>
             
 
-            <td class="description last"><p>seconds between 0 and 59, to set in initial value</p></td>
+            <td class="description last"><p>the seconds, 0 to 59</p></td>
         </tr>
 
     
@@ -381,7 +399,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
                 </td>
             
 
-            <td class="description last"><p>milliseconds between 0 and 999, to set in initial value</p></td>
+            <td class="description last"><p>the milliseconds, 0 to 999</p></td>
         </tr>
 
     
@@ -407,6 +425,8 @@ if nullish and all other parameters are not set either, the initial value is Dat
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -420,7 +440,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
                 </td>
             
 
-            <td class="description last"><p>define if the date should be created as a UTC date instead of a local one</p></td>
+            <td class="description last"><p>true for UTC mode, also for reading the parts</p></td>
         </tr>
 
     
@@ -461,12 +481,19 @@ if nullish and all other parameters are not set either, the initial value is Dat
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line466">line 466</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line615">line 615</a>
     </li></ul></dd>
     
 
     
 
+    
+    <dt class="tag-see">See:</dt>
+    <dd class="tag-see">
+        <ul>
+            <li><a href="Strings_format.html">format</a></li>
+        </ul>
+    </dd>
     
 
     
@@ -483,13 +510,13 @@ if nullish and all other parameters are not set either, the initial value is Dat
 
 
 <h5>Throws:</h5>
-
-        
+<ul>
+        <li>
 
 <dl>
     <dt>
         <div class="param-desc">
-        <p>if created date is invalid</p>
+        <p>if the initial value is not usable, or an ISO string not parsable</p>
         </div>
     </dt>
     <dd></dd>
@@ -509,10 +536,80 @@ if nullish and all other parameters are not set either, the initial value is Dat
     <dd></dd>
 </dl>
 
-
+</li>
     
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if a part is out of range, or the parts give no existing date</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
 
 
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if the year is outside 0 to 9999</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    </ul>
+
+
+
+
+    <h5>Example</h5>
+    
+    <pre class="prettyprint"><code>const deadline = new SaneDate('2016-02-29T12:00:00Z', null, null, null, null, null, null, true);
+deadline.getIsoString();
+//=> '2016-02-29T12:00:00Z'
+
+deadline.year = 2017;
+//=> throws Error('Dates:SaneDate.year | the change to 2017 gives no existing date')
+
+deadline.move('months', 1).getIsoString();
+//=> '2016-03-29T12:00:00Z'
+
+new SaneDate(2016, 1, 31, 23, 59, 0, 0, true).forward({days : 1, minutes : 1}).getIsoDateString();
+//=> '2016-02-02'</code></pre>
 
 
 
@@ -540,8 +637,8 @@ if nullish and all other parameters are not set either, the initial value is Dat
 
 
 <div class="description">
-    <p>The date's day of the month in the range of 1 to 31.</p>
-<p>Throws an Error if the date is invalid or out of range.</p>
+    <p>The day of the month, 1 to 31; for the day of the week, see <code>getWeekDay</code>.</p>
+<p>Setting a day the month does not have throws.</p>
 </div>
 
 
@@ -589,7 +686,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line411">line 411</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line783">line 783</a>
     </li></ul></dd>
     
 
@@ -613,8 +710,8 @@ if nullish and all other parameters are not set either, the initial value is Dat
 
 
 <div class="description">
-    <p>The date's hours in the range of 0 to 23.</p>
-<p>Throws an Error if the hours are invalid or out of range.</p>
+    <p>The hours, 0 to 23.</p>
+<p>In local time, setting an hour skipped by a change to daylight saving time throws.</p>
 </div>
 
 
@@ -662,7 +759,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line420">line 420</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line800">line 800</a>
     </li></ul></dd>
     
 
@@ -686,8 +783,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
 
 
 <div class="description">
-    <p>The date's milliseconds in the range of 0 to 999.</p>
-<p>Throws an Error if the milliseconds are invalid or out of range.</p>
+    <p>The milliseconds, 0 to 999.</p>
 </div>
 
 
@@ -735,7 +831,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line447">line 447</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line845">line 845</a>
     </li></ul></dd>
     
 
@@ -759,8 +855,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
 
 
 <div class="description">
-    <p>The date's minutes in the range of 0 to 59.</p>
-<p>Throws an Error if the minutes are invalid or out of range.</p>
+    <p>The minutes, 0 to 59.</p>
 </div>
 
 
@@ -808,7 +903,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line429">line 429</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line815">line 815</a>
     </li></ul></dd>
     
 
@@ -832,8 +927,8 @@ if nullish and all other parameters are not set either, the initial value is Dat
 
 
 <div class="description">
-    <p>The date's month in the range of 1 to 12.</p>
-<p>Throws an Error if the month is invalid or out of range.</p>
+    <p>The month, 1 to 12.</p>
+<p>Setting a month that does not have the current day of the month throws.</p>
 </div>
 
 
@@ -881,7 +976,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line402">line 402</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line766">line 766</a>
     </li></ul></dd>
     
 
@@ -905,8 +1000,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
 
 
 <div class="description">
-    <p>The date's seconds in the range of 0 to 59.</p>
-<p>Throws an Error if the seconds are invalid or out of range.</p>
+    <p>The seconds, 0 to 59.</p>
 </div>
 
 
@@ -954,7 +1048,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line438">line 438</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line830">line 830</a>
     </li></ul></dd>
     
 
@@ -978,7 +1072,9 @@ if nullish and all other parameters are not set either, the initial value is Dat
 
 
 <div class="description">
-    <p>Defines if the date should behave as a UTC date instead of a local date (which is the default).</p>
+    <p>Whether the SaneDate works in UTC instead of local time: its parts, ISO strings and formats speak in this mode.
+Switching it keeps the moment and changes how it reads; a switch that would read a year outside 0 to 9999 is
+refused and changes nothing.</p>
 </div>
 
 
@@ -1026,7 +1122,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line384">line 384</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line724">line 724</a>
     </li></ul></dd>
     
 
@@ -1050,8 +1146,8 @@ if nullish and all other parameters are not set either, the initial value is Dat
 
 
 <div class="description">
-    <p>The date's year in the range of 0 to 9999.</p>
-<p>Throws an Error if the year is invalid or out of range.</p>
+    <p>The year, 0 to 9999.</p>
+<p>Setting a year that turns February 29 into a day that does not exist throws.</p>
 </div>
 
 
@@ -1099,7 +1195,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line393">line 393</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line749">line 749</a>
     </li></ul></dd>
     
 
@@ -1126,14 +1222,14 @@ if nullish and all other parameters are not set either, the initial value is Dat
 
     
 
-    <h4 class="name" id="backward"><span class="type-signature"></span>backward<span class="signature">(part, amount<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {<a href="SaneDate.html">SaneDate</a>}</span></h4>
+    <h4 class="name" id="backward"><span class="type-signature"></span>backward<span class="signature">(unitOrOffsets, amount<span class="signature-attributes">opt, nullable</span>, allowOverflow<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; {<a href="SaneDate.html">SaneDate</a>}</span></h4>
 
     
 
 
 
 <div class="description">
-    <p>Moves the date's time backward a certain offset.</p>
+    <p>Moves the date back, as <code>move</code> does with negative amounts.</p>
 </div>
 
 
@@ -1173,31 +1269,13 @@ if nullish and all other parameters are not set either, the initial value is Dat
 
         <tr>
             
-                <td class="name"><code>part</code></td>
+                <td class="name"><code>unitOrOffsets</code></td>
             
 
             <td class="type">
             
                 
-<span class="param-type">"years"</span>
-|
-
-<span class="param-type">"months"</span>
-|
-
-<span class="param-type">"days"</span>
-|
-
-<span class="param-type">"hours"</span>
-|
-
-<span class="param-type">"minutes"</span>
-|
-
-<span class="param-type">"seconds"</span>
-|
-
-<span class="param-type">"milliseconds"</span>
+<span class="param-type"><a href="Dates.html#.TypeDef_TimeUnit">TypeDef_TimeUnit</a></span>
 |
 
 <span class="param-type"><a href="Dates.html#.TypeDef_TimeOffset">TypeDef_TimeOffset</a></span>
@@ -1222,8 +1300,7 @@ if nullish and all other parameters are not set either, the initial value is Dat
                 </td>
             
 
-            <td class="description last"><p>the name
-of the date part to change or a dictionary of part/amount pairs ({hours : 1, seconds : 30})</p></td>
+            <td class="description last"><p>the unit to move by, or amounts by unit</p></td>
         </tr>
 
     
@@ -1249,6 +1326,8 @@ of the date part to change or a dictionary of part/amount pairs ({hours : 1, sec
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -1262,8 +1341,48 @@ of the date part to change or a dictionary of part/amount pairs ({hours : 1, sec
                 </td>
             
 
-            <td class="description last"><p>integer defining the negative offset from the current date,
-a negative value is treated as an error</p></td>
+            <td class="description last"><p>the amount to move back, a positive integer or 0; ignored with amounts by unit</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>allowOverflow</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">boolean</span>
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+                    &lt;nullable><br>
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    false
+                
+                </td>
+            
+
+            <td class="description last"><p>true to let month and year moves roll over into the next month</p></td>
         </tr>
 
     
@@ -1304,12 +1423,21 @@ a negative value is treated as an error</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1236">line 1236</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1321">line 1321</a>
     </li></ul></dd>
     
 
     
 
+    
+    <dt class="tag-see">See:</dt>
+    <dd class="tag-see">
+        <ul>
+            <li>move</li>
+        
+            <li>forward</li>
+        </ul>
+    </dd>
     
 
     
@@ -1326,13 +1454,13 @@ a negative value is treated as an error</p></td>
 
 
 <h5>Throws:</h5>
-
-        
+<ul>
+        <li>
 
 <dl>
     <dt>
         <div class="param-desc">
-        <p>on invalid part name or negative amount</p>
+        <p>if a unit is unknown, or an amount is no integer or negative</p>
         </div>
     </dt>
     <dd></dd>
@@ -1352,15 +1480,42 @@ a negative value is treated as an error</p></td>
     <dd></dd>
 </dl>
 
-
+</li>
     
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if the result is outside the years 0 to 9999</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    </ul>
 
 
 <h5>Returns:</h5>
 
         
 <div class="param-desc">
-    the SaneDate instance
+    the SaneDate itself, moved
 </div>
 
 
@@ -1382,8 +1537,10 @@ a negative value is treated as an error</p></td>
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>let d = new SaneDate();
-d = d.backward('years', 1000);</code></pre>
+    <pre class="prettyprint"><code>new SaneDate('2016-03-31T12:00:00Z', null, null, null, null, null, null, true)
+  .backward('months', 1)
+  .getIsoDateString();
+//=> '2016-02-29'</code></pre>
 
 
 
@@ -1399,9 +1556,7 @@ d = d.backward('years', 1000);</code></pre>
 
 
 <div class="description">
-    <p>Returns a copy of the current SaneDate.
-Can be very handy for creating dates based on another with an offset.
-Keeps UTC mode.</p>
+    <p>Returns a copy of the SaneDate, in the same mode, to move or change without touching the original.</p>
 </div>
 
 
@@ -1445,7 +1600,7 @@ Keeps UTC mode.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1367">line 1367</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1410">line 1410</a>
     </li></ul></dd>
     
 
@@ -1472,7 +1627,7 @@ Keeps UTC mode.</p>
 
         
 <div class="param-desc">
-    copy of current SaneDate instance
+    the copy
 </div>
 
 
@@ -1494,8 +1649,11 @@ Keeps UTC mode.</p>
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>const d = new SaneDate();
-const theFuture = d.clone().forward('hours', 8);</code></pre>
+    <pre class="prettyprint"><code>const start = new SaneDate('2016-04-07T10:00:00Z', null, null, null, null, null, null, true);
+const end = start.clone().forward('hours', 8);
+
+[start.hours, end.hours];
+//=> [10, 18]</code></pre>
 
 
 
@@ -1504,16 +1662,16 @@ const theFuture = d.clone().forward('hours', 8);</code></pre>
 
     
 
-    <h4 class="name" id="compareTo"><span class="type-signature"></span>compareTo<span class="signature">(initialValueOrSaneDate, type<span class="signature-attributes">opt</span>, withMilliseconds<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {number}</span></h4>
+    <h4 class="name" id="compareTo"><span class="type-signature"></span>compareTo<span class="signature">(initialValueOrSaneDate, type<span class="signature-attributes">opt, nullable</span>, withMilliseconds<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; {number}</span></h4>
 
     
 
 
 
 <div class="description">
-    <p>Compares the date to another date in terms of placement on the time axis.</p>
-<p>Returns a classical comparator value (-1/0/1), being -1 if the date is earlier than the parameter.
-Normally checks date and time. Set &quot;type&quot; to &quot;date&quot; to only check date.</p>
+    <p>Compares the SaneDate with another date on the time axis.</p>
+<p>&quot;date&quot; compares only the calendar dates, read in this SaneDate's mode for both, so two local times on the same
+local day are the same date.</p>
 </div>
 
 
@@ -1593,8 +1751,8 @@ Normally checks date and time. Set &quot;type&quot; to &quot;date&quot; to only 
                 </td>
             
 
-            <td class="description last"><p>anything compatible to
-the SaneDate constructor or a SaneDate instance</p></td>
+            <td class="description last"><p>a SaneDate, or anything the
+constructor takes as its first argument</p></td>
         </tr>
 
     
@@ -1623,6 +1781,8 @@ the SaneDate constructor or a SaneDate instance</p></td>
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -1636,7 +1796,7 @@ the SaneDate constructor or a SaneDate instance</p></td>
                 </td>
             
 
-            <td class="description last"><p>defines if time should be considered</p></td>
+            <td class="description last"><p>&quot;date&quot; to ignore the time of day</p></td>
         </tr>
 
     
@@ -1662,6 +1822,8 @@ the SaneDate constructor or a SaneDate instance</p></td>
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -1675,7 +1837,7 @@ the SaneDate constructor or a SaneDate instance</p></td>
                 </td>
             
 
-            <td class="description last"><p>defines if milliseconds should be considered if type is &quot;datetime&quot;</p></td>
+            <td class="description last"><p>false to ignore milliseconds in a &quot;datetime&quot; comparison</p></td>
         </tr>
 
     
@@ -1716,12 +1878,23 @@ the SaneDate constructor or a SaneDate instance</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line982">line 982</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1088">line 1088</a>
     </li></ul></dd>
     
 
     
 
+    
+    <dt class="tag-see">See:</dt>
+    <dd class="tag-see">
+        <ul>
+            <li>isBefore</li>
+        
+            <li>isAfter</li>
+        
+            <li>isSame</li>
+        </ul>
+    </dd>
     
 
     
@@ -1738,13 +1911,13 @@ the SaneDate constructor or a SaneDate instance</p></td>
 
 
 <h5>Throws:</h5>
-
-        
+<ul>
+        <li>
 
 <dl>
     <dt>
         <div class="param-desc">
-        <p>if compare date is not usable</p>
+        <p>if the other date is not usable</p>
         </div>
     </dt>
     <dd></dd>
@@ -1764,15 +1937,42 @@ the SaneDate constructor or a SaneDate instance</p></td>
     <dd></dd>
 </dl>
 
-
+</li>
     
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if type is neither &quot;datetime&quot; nor &quot;date&quot;</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    </ul>
 
 
 <h5>Returns:</h5>
 
         
 <div class="param-desc">
-    -1 if this date is smaller/earlier, 0 if identical, 1 if this date is bigger/later
+    -1 if this date is earlier, 0 if the same, 1 if later
 </div>
 
 
@@ -1794,10 +1994,13 @@ the SaneDate constructor or a SaneDate instance</p></td>
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>const d = new SaneDate();
-if( d.compareTo('2016-04-07', 'date') === 0 ){
-  alert('congratulations, that\'s the same date!');
-}</code></pre>
+    <pre class="prettyprint"><code>const opening = new SaneDate('2016-04-07T09:00:00');
+
+opening.compareTo('2016-04-07T18:00:00');
+//=> -1
+
+opening.compareTo('2016-04-07T18:00:00', 'date');
+//=> 0</code></pre>
 
 
 
@@ -1806,41 +2009,15 @@ if( d.compareTo('2016-04-07', 'date') === 0 ){
 
     
 
-    <h4 class="name" id="format"><span class="type-signature"></span>format<span class="signature">(definition<span class="signature-attributes">opt</span>, locale<span class="signature-attributes">opt</span>, type<span class="signature-attributes">opt</span>, options<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; {string}</span></h4>
+    <h4 class="name" id="format"><span class="type-signature"></span>format<span class="signature">(definition<span class="signature-attributes">opt, nullable</span>, locale<span class="signature-attributes">opt, nullable</span>, type<span class="signature-attributes">opt, nullable</span>, options<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; {string}</span></h4>
 
     
 
 
 
 <div class="description">
-    <p>Returns a formatted string, representing the date in a verbose, non-technical or custom way.</p>
-<p>Under the hood, this uses Intl.DateTimeFormat, which is widely supported and convenient to use
-for most widely used locales.</p>
-<p>The &quot;definition&quot; may be a format shortcut (&quot;full&quot;, &quot;long&quot;, &quot;medium&quot; or &quot;short&quot;) for &quot;dateStyle&quot;
-(and &quot;timeStyle&quot; if the &quot;type&quot; is &quot;datetime&quot;) or a format string, for a custom format, using these tokens:</p>
-<p>YY      18         two-digit year;
-YYYY    2018       four-digit year;
-M       1-12       the month, beginning at 1;
-MM      01-12      the month, 2-digits;
-D       1-31       the day of the month;
-DD      01-31      the day of the month, 2-digits;
-H       0-23       the hour;
-HH      00-23      the hour, 2-digits;
-h       1-12       the hour, 12-hour clock;
-hh      01-12      the hour, 12-hour clock, 2-digits;
-m       0-59       the minute;
-mm      00-59      the minute, 2-digits;
-s       0-59       the second;
-ss      00-59      the second, 2-digits;
-SSS     000-999    the millisecond, 3-digits;
-Z       +05:00     the offset from UTC, ±HH:mm;
-ZZ      +0500      the offset from UTC, ±HHmm;
-A       AM PM;
-a       am pm;</p>
-<p>Using these, you could create your own ISO string like this:
-&quot;YYYY-MM-DDTHH:mm:ss.SSSZ&quot;</p>
-<p>If you use &quot;full&quot;, &quot;long&quot;, &quot;medium&quot; or &quot;short&quot; instead, you'll use the DateTimeFormatters built-in, preset
-format styles for localized dates, based on the given locale(s).</p>
+    <p>Formats the date for people, as <code>format</code> does, in the SaneDate's mode: in UTC mode the time zone is UTC, unless
+the options name another one.</p>
 </div>
 
 
@@ -1914,6 +2091,8 @@ format styles for localized dates, based on the given locale(s).</p>
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -1927,10 +2106,8 @@ format styles for localized dates, based on the given locale(s).</p>
                 </td>
             
 
-            <td class="description last"><p>either a preset style to quickly
-define a format style, by setting shortcuts for dateStyle and timeStyle (if type is &quot;datetime&quot;),
-set to &quot;none&quot; or nullish value to skip formatting;
-alternatively, define this as a format string to use a custom format</p></td>
+            <td class="description last"><p>a preset style, &quot;none&quot; or null for
+the options alone, or a format of your own (see <code>format</code>)</p></td>
         </tr>
 
     
@@ -1959,6 +2136,8 @@ alternatively, define this as a format string to use a custom format</p></td>
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -1972,8 +2151,7 @@ alternatively, define this as a format string to use a custom format</p></td>
                 </td>
             
 
-            <td class="description last"><p>locale to use for date format and text generation,
-use an array to define fallback; always falls back to &quot;en-US&quot; if nothing else works</p></td>
+            <td class="description last"><p>the locale for preset styles, or a list of fallbacks</p></td>
         </tr>
 
     
@@ -2005,6 +2183,8 @@ use an array to define fallback; always falls back to &quot;en-US&quot; if nothi
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -2018,7 +2198,7 @@ use an array to define fallback; always falls back to &quot;en-US&quot; if nothi
                 </td>
             
 
-            <td class="description last"><p>defines which parts should be rendered</p></td>
+            <td class="description last"><p>which parts a preset style shows</p></td>
         </tr>
 
     
@@ -2031,7 +2211,7 @@ use an array to define fallback; always falls back to &quot;en-US&quot; if nothi
             <td class="type">
             
                 
-<span class="param-type">DateTimeFormatOptions</span>
+<span class="param-type"><a href="Dates.html#.TypeDef_DateTimeFormatOptions">TypeDef_DateTimeFormatOptions</a></span>
 
 
             
@@ -2059,8 +2239,8 @@ use an array to define fallback; always falls back to &quot;en-US&quot; if nothi
                 </td>
             
 
-            <td class="description last"><p>options to pass to the Intl.DateTimeFormat constructor;
-is applied last, so should override anything defined before</p></td>
+            <td class="description last"><p>options for <code>Intl.DateTimeFormat</code>, applied after the
+preset style; <code>timeZone</code> also applies to a format of your own</p></td>
         </tr>
 
     
@@ -2101,7 +2281,7 @@ is applied last, so should override anything defined before</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line935">line 935</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1035">line 1035</a>
     </li></ul></dd>
     
 
@@ -2112,10 +2292,6 @@ is applied last, so should override anything defined before</p></td>
     <dd class="tag-see">
         <ul>
             <li><a href="Strings_format.html">format</a></li>
-        
-            <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat">https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat</a></li>
-        
-            <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat#style_shortcuts">https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat#style_shortcuts</a></li>
         </ul>
     </dd>
     
@@ -2133,13 +2309,69 @@ is applied last, so should override anything defined before</p></td>
 
 
 
+<h5>Throws:</h5>
+<ul>
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if type is none of &quot;datetime&quot;, &quot;date&quot; and &quot;time&quot;</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if a locale is malformed, or the time zone or another option unknown to the browser</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">RangeError</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    </ul>
 
 
 <h5>Returns:</h5>
 
         
 <div class="param-desc">
-    - the formatted date/time string
+    the formatted date
 </div>
 
 
@@ -2161,11 +2393,13 @@ is applied last, so should override anything defined before</p></td>
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>const d = new SaneDate();
-d.format('de-DE', 'long', 'datetime', {timeZone : 'UTC'})
-//=> '12. Dezember 2023 um 02:00:00 UTC'
-d.format('YYYY-MM-DDTHH:mm:ss.SSSZ')
-//=> '2023-12-12T02:00:00'</code></pre>
+    <pre class="prettyprint"><code>const launch = new SaneDate('2016-02-28T18:35:06Z', null, null, null, null, null, null, true);
+
+launch.format('short', 'de-DE');
+//=> '28.02.16, 18:35'
+
+launch.format('YYYY-MM-DD HH:mm Z');
+//=> '2016-02-28 18:35 +00:00'</code></pre>
 
 
 
@@ -2174,14 +2408,14 @@ d.format('YYYY-MM-DDTHH:mm:ss.SSSZ')
 
     
 
-    <h4 class="name" id="forward"><span class="type-signature"></span>forward<span class="signature">(part, amount<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {<a href="SaneDate.html">SaneDate</a>}</span></h4>
+    <h4 class="name" id="forward"><span class="type-signature"></span>forward<span class="signature">(unitOrOffsets, amount<span class="signature-attributes">opt, nullable</span>, allowOverflow<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; {<a href="SaneDate.html">SaneDate</a>}</span></h4>
 
     
 
 
 
 <div class="description">
-    <p>Moves the date's time forward a certain offset.</p>
+    <p>Moves the date forward, as <code>move</code> does with positive amounts.</p>
 </div>
 
 
@@ -2221,31 +2455,13 @@ d.format('YYYY-MM-DDTHH:mm:ss.SSSZ')
 
         <tr>
             
-                <td class="name"><code>part</code></td>
+                <td class="name"><code>unitOrOffsets</code></td>
             
 
             <td class="type">
             
                 
-<span class="param-type">"years"</span>
-|
-
-<span class="param-type">"months"</span>
-|
-
-<span class="param-type">"days"</span>
-|
-
-<span class="param-type">"hours"</span>
-|
-
-<span class="param-type">"minutes"</span>
-|
-
-<span class="param-type">"seconds"</span>
-|
-
-<span class="param-type">"milliseconds"</span>
+<span class="param-type"><a href="Dates.html#.TypeDef_TimeUnit">TypeDef_TimeUnit</a></span>
 |
 
 <span class="param-type"><a href="Dates.html#.TypeDef_TimeOffset">TypeDef_TimeOffset</a></span>
@@ -2270,8 +2486,7 @@ d.format('YYYY-MM-DDTHH:mm:ss.SSSZ')
                 </td>
             
 
-            <td class="description last"><p>the name
-of the date part to change or a dictionary of part/amount pairs ({hours : 1, seconds : 30})</p></td>
+            <td class="description last"><p>the unit to move by, or amounts by unit</p></td>
         </tr>
 
     
@@ -2297,6 +2512,8 @@ of the date part to change or a dictionary of part/amount pairs ({hours : 1, sec
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -2310,8 +2527,48 @@ of the date part to change or a dictionary of part/amount pairs ({hours : 1, sec
                 </td>
             
 
-            <td class="description last"><p>integer defining the positive offset from the current date,
-a negative value is treated as an error</p></td>
+            <td class="description last"><p>the amount, a positive integer or 0; ignored with amounts by unit</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>allowOverflow</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">boolean</span>
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+                    &lt;nullable><br>
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    false
+                
+                </td>
+            
+
+            <td class="description last"><p>true to let month and year moves roll over into the next month</p></td>
         </tr>
 
     
@@ -2352,12 +2609,21 @@ a negative value is treated as an error</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1189">line 1189</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1288">line 1288</a>
     </li></ul></dd>
     
 
     
 
+    
+    <dt class="tag-see">See:</dt>
+    <dd class="tag-see">
+        <ul>
+            <li>move</li>
+        
+            <li>backward</li>
+        </ul>
+    </dd>
     
 
     
@@ -2374,13 +2640,13 @@ a negative value is treated as an error</p></td>
 
 
 <h5>Throws:</h5>
-
-        
+<ul>
+        <li>
 
 <dl>
     <dt>
         <div class="param-desc">
-        <p>on invalid part name or negative amount</p>
+        <p>if a unit is unknown, or an amount is no integer or negative</p>
         </div>
     </dt>
     <dd></dd>
@@ -2400,15 +2666,42 @@ a negative value is treated as an error</p></td>
     <dd></dd>
 </dl>
 
-
+</li>
     
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if the result is outside the years 0 to 9999</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    </ul>
 
 
 <h5>Returns:</h5>
 
         
 <div class="param-desc">
-    the SaneDate instance
+    the SaneDate itself, moved
 </div>
 
 
@@ -2430,8 +2723,10 @@ a negative value is treated as an error</p></td>
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>let d = new SaneDate();
-d = d.forward('hours', 8);</code></pre>
+    <pre class="prettyprint"><code>new SaneDate('2016-04-07T22:00:00Z', null, null, null, null, null, null, true)
+  .forward({days : 1, hours : 8})
+  .getIsoString();
+//=> '2016-04-09T06:00:00Z'</code></pre>
 
 
 
@@ -2440,21 +2735,17 @@ d = d.forward('hours', 8);</code></pre>
 
     
 
-    <h4 class="name" id="getDelta"><span class="type-signature"></span>getDelta<span class="signature">(initialValueOrSaneDate, largestUnit<span class="signature-attributes">opt</span>, relative<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {<a href="Dates.html#.TypeDef_TimeDelta">TypeDef_TimeDelta</a>}</span></h4>
+    <h4 class="name" id="getDelta"><span class="type-signature"></span>getDelta<span class="signature">(initialValueOrSaneDate, largestUnit<span class="signature-attributes">opt, nullable</span>, relative<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; {<a href="Dates.html#.TypeDef_TimeDelta">TypeDef_TimeDelta</a>}</span></h4>
 
     
 
 
 
 <div class="description">
-    <p>Calculates a time delta between the SaneDate and a comparison value.</p>
-<p>The result is a plain object with the delta's units up to the defined &quot;largestUnit&quot;. All values are integers.
-The largest unit is days, since above neither months nor years are calculable via a fixed divisor and therefore
-useless (since months vary from 28 to 31 days and years vary between 365 and 366 days, so both are not a fixed
-unit).</p>
-<p>By default, the order does not matter, and only the absolute value is used, but you can change this
-through the parameter &quot;relative&quot;, which by setting this to true, will include &quot;-&quot;, if the comparison value
-is in the future.</p>
+    <p>Returns the time between the SaneDate and another date, split into units from the largest one asked for down to
+milliseconds.</p>
+<p>Days are the largest unit, since months and years have no fixed length; a day is 24 hours. By default, the
+span counts the same either way; with relative, it is negative where the other date is later.</p>
 </div>
 
 
@@ -2534,8 +2825,8 @@ is in the future.</p>
                 </td>
             
 
-            <td class="description last"><p>anything compatible to the
-SaneDate constructor or a SaneDate instance</p></td>
+            <td class="description last"><p>a SaneDate, or anything the
+constructor takes as its first argument</p></td>
         </tr>
 
     
@@ -2548,7 +2839,19 @@ SaneDate constructor or a SaneDate instance</p></td>
             <td class="type">
             
                 
-<span class="param-type">string</span>
+<span class="param-type">"days"</span>
+|
+
+<span class="param-type">"hours"</span>
+|
+
+<span class="param-type">"minutes"</span>
+|
+
+<span class="param-type">"seconds"</span>
+|
+
+<span class="param-type">"milliseconds"</span>
 
 
             
@@ -2560,6 +2863,8 @@ SaneDate constructor or a SaneDate instance</p></td>
                     &lt;optional><br>
                 
 
+                
+                    &lt;nullable><br>
                 
 
                 
@@ -2574,7 +2879,8 @@ SaneDate constructor or a SaneDate instance</p></td>
                 </td>
             
 
-            <td class="description last"><p>the largest time unit to differentiate in the result</p></td>
+            <td class="description last"><p>the largest unit in the
+result</p></td>
         </tr>
 
     
@@ -2600,6 +2906,8 @@ SaneDate constructor or a SaneDate instance</p></td>
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -2613,8 +2921,7 @@ SaneDate constructor or a SaneDate instance</p></td>
                 </td>
             
 
-            <td class="description last"><p>if true, returns negative values if first parameter is later than this date
-(this adheres to the order defined by compareTo)</p></td>
+            <td class="description last"><p>true for negative amounts where the other date is later</p></td>
         </tr>
 
     
@@ -2655,7 +2962,7 @@ SaneDate constructor or a SaneDate instance</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1298">line 1298</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1364">line 1364</a>
     </li></ul></dd>
     
 
@@ -2684,13 +2991,13 @@ SaneDate constructor or a SaneDate instance</p></td>
 
 
 <h5>Throws:</h5>
-
-        
+<ul>
+        <li>
 
 <dl>
     <dt>
         <div class="param-desc">
-        <p>on unknown &quot;largestUnit&quot; or incompatible comparison value</p>
+        <p>if the other date is not usable</p>
         </div>
     </dt>
     <dd></dd>
@@ -2710,16 +3017,43 @@ SaneDate constructor or a SaneDate instance</p></td>
     <dd></dd>
 </dl>
 
-
+</li>
     
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if largestUnit is unknown</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    </ul>
 
 
 <h5>Returns:</h5>
 
         
 <div class="param-desc">
-    time delta object in the format
-  {days : 1, hours : 2, minutes : 3, seconds : 4, milliseconds : 5} (keys depending on "largestUnit")
+    the span by unit, such as {days : 1, hours : 2, minutes : 3, seconds : 4,
+  milliseconds : 5}
 </div>
 
 
@@ -2741,11 +3075,12 @@ SaneDate constructor or a SaneDate instance</p></td>
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>const now = new SaneDate();
-const theFuture = now.clone().forward({days : 1, hours : 2, minutes : 3, seconds : 4, milliseconds : 5});
-now.getDelta(theFuture)
+    <pre class="prettyprint"><code>const start = new SaneDate('2016-04-07T10:00:00Z');
+
+start.getDelta('2016-04-08T12:03:04.005Z');
 //=> {days : 1, hours : 2, minutes : 3, seconds : 4, milliseconds : 5}
-now.getDelta(theFuture, 'hours', true)
+
+start.getDelta('2016-04-08T12:03:04.005Z', 'hours', true);
 //=> {hours : -26, minutes : -3, seconds : -4, milliseconds : -5}</code></pre>
 
 
@@ -2762,10 +3097,8 @@ now.getDelta(theFuture, 'hours', true)
 
 
 <div class="description">
-    <p>Returns the representation of the date's current date parts (year, month, day) as an ISO string.</p>
-<p>A difference to the vanilla implementation is that this method respects UTC mode and does not always
-coerce the date to UTC automatically. So, this will return a local ISO representation if not in UTC mode
-and the UTC representation in UTC mode.</p>
+    <p>Returns the date as an ISO date string, in the SaneDate's mode: unlike Date's, this is the local date unless
+in UTC mode.</p>
 </div>
 
 
@@ -2809,12 +3142,19 @@ and the UTC representation in UTC mode.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line807">line 807</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line931">line 931</a>
     </li></ul></dd>
     
 
     
 
+    
+    <dt class="tag-see">See:</dt>
+    <dd class="tag-see">
+        <ul>
+            <li>getIsoString</li>
+        </ul>
+    </dd>
     
 
     
@@ -2836,7 +3176,7 @@ and the UTC representation in UTC mode.</p>
 
         
 <div class="param-desc">
-    date ISO string of the format "2016-04-07"
+    the date, such as "2016-04-07"
 </div>
 
 
@@ -2858,8 +3198,8 @@ and the UTC representation in UTC mode.</p>
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>const d = new SaneDate();
-thatDatePicker.setValue(d.getIsoDateString());</code></pre>
+    <pre class="prettyprint"><code>new SaneDate('2016-4-7 13:37').getIsoDateString();
+//=> '2016-04-07'</code></pre>
 
 
 
@@ -2868,17 +3208,15 @@ thatDatePicker.setValue(d.getIsoDateString());</code></pre>
 
     
 
-    <h4 class="name" id="getIsoString"><span class="type-signature"></span>getIsoString<span class="signature">(withSeparator<span class="signature-attributes">opt</span>, withTimezone<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {string}</span></h4>
+    <h4 class="name" id="getIsoString"><span class="type-signature"></span>getIsoString<span class="signature">(withSeparator<span class="signature-attributes">opt, nullable</span>, withTimezone<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; {string}</span></h4>
 
     
 
 
 
 <div class="description">
-    <p>Returns the date as an ISO string.</p>
-<p>A difference to the vanilla implementation is that this method respects UTC mode and does not always
-coerce the date to UTC automatically. So, this will return a local ISO representation (optionally with
-timezone information in relation to UTC) if not in UTC mode and the UTC representation in UTC mode.</p>
+    <p>Returns the date and time as an ISO string, in the SaneDate's mode: unlike Date's, this is local time unless in
+UTC mode, with the offset to tell which.</p>
 </div>
 
 
@@ -2937,6 +3275,8 @@ timezone information in relation to UTC) if not in UTC mode and the UTC represen
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -2950,7 +3290,7 @@ timezone information in relation to UTC) if not in UTC mode and the UTC represen
                 </td>
             
 
-            <td class="description last"><p>defines if date and time should be separated with a &quot;T&quot;</p></td>
+            <td class="description last"><p>true to separate date and time with &quot;T&quot;, false for a space</p></td>
         </tr>
 
     
@@ -2976,6 +3316,8 @@ timezone information in relation to UTC) if not in UTC mode and the UTC represen
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -2989,8 +3331,7 @@ timezone information in relation to UTC) if not in UTC mode and the UTC represen
                 </td>
             
 
-            <td class="description last"><p>defines if the ISO string should end with timezone information,
-such as &quot;Z&quot; or &quot;+02:00&quot;</p></td>
+            <td class="description last"><p>true to end with the offset, such as &quot;Z&quot; or &quot;+02:00&quot;</p></td>
         </tr>
 
     
@@ -3031,12 +3372,21 @@ such as &quot;Z&quot; or &quot;+02:00&quot;</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line871">line 871</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line987">line 987</a>
     </li></ul></dd>
     
 
     
 
+    
+    <dt class="tag-see">See:</dt>
+    <dd class="tag-see">
+        <ul>
+            <li>getIsoDateString</li>
+        
+            <li>getIsoTimeString</li>
+        </ul>
+    </dd>
     
 
     
@@ -3058,7 +3408,7 @@ such as &quot;Z&quot; or &quot;+02:00&quot;</p></td>
 
         
 <div class="param-desc">
-    ISO string of the format "2016-04-07T13:37:00.222Z"
+    the ISO string, such as "2016-04-07T13:37:00.123+02:00"
 </div>
 
 
@@ -3080,8 +3430,13 @@ such as &quot;Z&quot; or &quot;+02:00&quot;</p></td>
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>const d = new SaneDate();
-thatDateTimePicker.setValue(d.getIsoString());</code></pre>
+    <pre class="prettyprint"><code>const meeting = new SaneDate('2016-04-07T13:37:00Z', null, null, null, null, null, null, true);
+
+meeting.getIsoString();
+//=> '2016-04-07T13:37:00Z'
+
+meeting.getIsoString(false, false);
+//=> '2016-04-07 13:37:00'</code></pre>
 
 
 
@@ -3090,18 +3445,15 @@ thatDateTimePicker.setValue(d.getIsoString());</code></pre>
 
     
 
-    <h4 class="name" id="getIsoTimeString"><span class="type-signature"></span>getIsoTimeString<span class="signature">(withTimezone<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {string}</span></h4>
+    <h4 class="name" id="getIsoTimeString"><span class="type-signature"></span>getIsoTimeString<span class="signature">(withTimezone<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; {string}</span></h4>
 
     
 
 
 
 <div class="description">
-    <p>Returns the representation of the date's current time parts (hours, minutes, seconds, milliseconds)
-as an ISO string.</p>
-<p>A difference to the vanilla implementation is that this method respects UTC mode and does not always
-coerce the date to UTC automatically. So, this will return a local ISO representation (optionally with
-timezone information in relation to UTC) if not in UTC mode and the UTC representation in UTC mode.</p>
+    <p>Returns the time as an ISO time string, in the SaneDate's mode: unlike Date's, this is the local time unless in
+UTC mode. Milliseconds are written only if there are any.</p>
 </div>
 
 
@@ -3160,6 +3512,8 @@ timezone information in relation to UTC) if not in UTC mode and the UTC represen
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -3173,8 +3527,7 @@ timezone information in relation to UTC) if not in UTC mode and the UTC represen
                 </td>
             
 
-            <td class="description last"><p>defines if the ISO string should end with timezone information,
-such as &quot;Z&quot; or &quot;+02:00&quot;</p></td>
+            <td class="description last"><p>true to end with the offset, such as &quot;Z&quot; or &quot;+02:00&quot;</p></td>
         </tr>
 
     
@@ -3215,12 +3568,19 @@ such as &quot;Z&quot; or &quot;+02:00&quot;</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line835">line 835</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line954">line 954</a>
     </li></ul></dd>
     
 
     
 
+    
+    <dt class="tag-see">See:</dt>
+    <dd class="tag-see">
+        <ul>
+            <li>getIsoString</li>
+        </ul>
+    </dd>
     
 
     
@@ -3242,7 +3602,7 @@ such as &quot;Z&quot; or &quot;+02:00&quot;</p></td>
 
         
 <div class="param-desc">
-    time ISO string of the format "12:59:00.123Z"
+    the time, such as "13:37:00.123+02:00"
 </div>
 
 
@@ -3264,8 +3624,13 @@ such as &quot;Z&quot; or &quot;+02:00&quot;</p></td>
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>const d = new SaneDate();
-thatDatePicker.setValue(`2023-12-12T${d.getIsoTimeString()}`);</code></pre>
+    <pre class="prettyprint"><code>const meeting = new SaneDate('2016-04-07T13:37:00.5Z', null, null, null, null, null, null, true);
+
+meeting.getIsoTimeString();
+//=> '13:37:00.500Z'
+
+meeting.getIsoTimeString(false);
+//=> '13:37:00.500'</code></pre>
 
 
 
@@ -3281,8 +3646,8 @@ thatDatePicker.setValue(`2023-12-12T${d.getIsoTimeString()}`);</code></pre>
 
 
 <div class="description">
-    <p>Returns the date's current timezone, like it would occur in an ISO string (&quot;Z&quot;, &quot;+06:00&quot;, &quot;-02:30&quot;).</p>
-<p>If you need the raw offset, use the vanilla date's getTimezoneOffset() method.</p>
+    <p>Returns the offset from UTC as an ISO string writes it: &quot;Z&quot; in UTC mode and where local time is UTC, else such
+as &quot;+09:30&quot; or &quot;-02:00&quot;.</p>
 </div>
 
 
@@ -3326,7 +3691,7 @@ thatDatePicker.setValue(`2023-12-12T${d.getIsoTimeString()}`);</code></pre>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line776">line 776</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line912">line 912</a>
     </li></ul></dd>
     
 
@@ -3353,7 +3718,7 @@ thatDatePicker.setValue(`2023-12-12T${d.getIsoTimeString()}`);</code></pre>
 
         
 <div class="param-desc">
-    - the timezone string
+    the offset
 </div>
 
 
@@ -3375,9 +3740,8 @@ thatDatePicker.setValue(`2023-12-12T${d.getIsoTimeString()}`);</code></pre>
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>const d = new SaneDate()
-d.getTimezone()
-//=> "+09:30"</code></pre>
+    <pre class="prettyprint"><code>new SaneDate(0, null, null, null, null, null, null, true).getTimezone();
+//=> 'Z'</code></pre>
 
 
 
@@ -3393,8 +3757,7 @@ d.getTimezone()
 
 
 <div class="description">
-    <p>Return the current original JavaScript date object wrapped by SaneDate.
-Use this to do special things.</p>
+    <p>Returns a copy of the wrapped JavaScript Date, for everything SaneDate does not offer.</p>
 </div>
 
 
@@ -3438,7 +3801,7 @@ Use this to do special things.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line957">line 957</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1056">line 1056</a>
     </li></ul></dd>
     
 
@@ -3465,7 +3828,7 @@ Use this to do special things.</p>
 
         
 <div class="param-desc">
-    the original JavaScript date object
+    a new Date at the same moment
 </div>
 
 
@@ -3487,8 +3850,8 @@ Use this to do special things.</p>
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>const d = new SaneDate();
-const timezoneOffset = d.getVanillaDate().getTimezoneOffset();</code></pre>
+    <pre class="prettyprint"><code>new SaneDate('2016-04-07T13:37:00Z').getVanillaDate().toISOString();
+//=> '2016-04-07T13:37:00.000Z'</code></pre>
 
 
 
@@ -3497,16 +3860,14 @@ const timezoneOffset = d.getVanillaDate().getTimezoneOffset();</code></pre>
 
     
 
-    <h4 class="name" id="getWeekDay"><span class="type-signature"></span>getWeekDay<span class="signature">(startingWith<span class="signature-attributes">opt</span>, asName<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {number|<wbr>string}</span></h4>
+    <h4 class="name" id="getWeekDay"><span class="type-signature"></span>getWeekDay<span class="signature">(startingWith<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; {number}</span></h4>
 
     
 
 
 
 <div class="description">
-    <p>Returns the current day of the week as a number between 1 and 7 or an English day name.
-This method counts days the European way, starting with Monday, but you can change this
-behavior using the first parameter (if your week starts with Sunday or Friday, for example).</p>
+    <p>Returns the day of the week as a number from 1 to 7, counted from Monday or another first day.</p>
 </div>
 
 
@@ -3552,25 +3913,7 @@ behavior using the first parameter (if your week starts with Sunday or Friday, f
             <td class="type">
             
                 
-<span class="param-type">"monday"</span>
-|
-
-<span class="param-type">"tuesday"</span>
-|
-
-<span class="param-type">"wednesday"</span>
-|
-
-<span class="param-type">"thursday"</span>
-|
-
-<span class="param-type">"friday"</span>
-|
-
-<span class="param-type">"saturday"</span>
-|
-
-<span class="param-type">"sunday"</span>
+<span class="param-type"><a href="Dates.html#.TypeDef_WeekDayName">TypeDef_WeekDayName</a></span>
 
 
             
@@ -3582,6 +3925,8 @@ behavior using the first parameter (if your week starts with Sunday or Friday, f
                     &lt;optional><br>
                 
 
+                
+                    &lt;nullable><br>
                 
 
                 
@@ -3596,48 +3941,7 @@ behavior using the first parameter (if your week starts with Sunday or Friday, f
                 </td>
             
 
-            <td class="description last"><p>set to
-the english day, which is the first day of the week</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>asName</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">boolean</span>
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    false
-                
-                </td>
-            
-
-            <td class="description last"><p>set to true, if you'd like the method to return
-english day names instead of an index</p></td>
+            <td class="description last"><p>the day counted as 1</p></td>
         </tr>
 
     
@@ -3678,12 +3982,170 @@ english day names instead of an index</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line739">line 739</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line872">line 872</a>
     </li></ul></dd>
     
 
     
 
+    
+    <dt class="tag-see">See:</dt>
+    <dd class="tag-see">
+        <ul>
+            <li>getWeekDayName</li>
+        </ul>
+    </dd>
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+<h5>Throws:</h5>
+
+        
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if startingWith is no day of the week</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+
+    
+
+
+<h5>Returns:</h5>
+
+        
+<div class="param-desc">
+    the day of the week, 1 to 7
+</div>
+
+
+
+<dl>
+    <dt>
+        Type
+    </dt>
+    <dd>
+        
+<span class="param-type">number</span>
+
+
+    </dd>
+</dl>
+
+    
+
+
+    <h5>Example</h5>
+    
+    <pre class="prettyprint"><code>const releaseDay = new SaneDate('2018-02-28');
+
+releaseDay.getWeekDay();
+//=> 3
+
+releaseDay.getWeekDay('sunday');
+//=> 4</code></pre>
+
+
+
+        
+            
+
+    
+
+    <h4 class="name" id="getWeekDayName"><span class="type-signature"></span>getWeekDayName<span class="signature">()</span><span class="type-signature"> &rarr; {<a href="Dates.html#.TypeDef_WeekDayName">TypeDef_WeekDayName</a>}</span></h4>
+
+    
+
+
+
+<div class="description">
+    <p>Returns the day of the week by its English name, in lower case.</p>
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+<dl class="details">
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line896">line 896</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+    <dt class="tag-see">See:</dt>
+    <dd class="tag-see">
+        <ul>
+            <li>getWeekDay</li>
+        </ul>
+    </dd>
     
 
     
@@ -3705,7 +4167,7 @@ english day names instead of an index</p></td>
 
         
 <div class="param-desc">
-    weekday index between 1 and 7 or english name of the day
+    the day of the week
 </div>
 
 
@@ -3716,10 +4178,7 @@ english day names instead of an index</p></td>
     </dt>
     <dd>
         
-<span class="param-type">number</span>
-|
-
-<span class="param-type">string</span>
+<span class="param-type"><a href="Dates.html#.TypeDef_WeekDayName">TypeDef_WeekDayName</a></span>
 
 
     </dd>
@@ -3730,10 +4189,8 @@ english day names instead of an index</p></td>
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>const d = new SaneDate();
-if( d.getWeekDay() == 5 ){
-  alert(`Thank god it's ${d.getWeekday(null, true)}!`);
-}</code></pre>
+    <pre class="prettyprint"><code>new SaneDate('2018-02-28').getWeekDayName();
+//=> 'wednesday'</code></pre>
 
 
 
@@ -3742,14 +4199,14 @@ if( d.getWeekDay() == 5 ){
 
     
 
-    <h4 class="name" id="isAfter"><span class="type-signature"></span>isAfter<span class="signature">(initialValueOrSaneDate, type<span class="signature-attributes">opt</span>, withMilliseconds<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {boolean}</span></h4>
+    <h4 class="name" id="isAfter"><span class="type-signature"></span>isAfter<span class="signature">(initialValueOrSaneDate, type<span class="signature-attributes">opt, nullable</span>, withMilliseconds<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; {boolean}</span></h4>
 
     
 
 
 
 <div class="description">
-    <p>Returns if the SaneDate is later on the time axis than the comparison value.</p>
+    <p>Returns whether the SaneDate is later than another date.</p>
 </div>
 
 
@@ -3829,8 +4286,8 @@ if( d.getWeekDay() == 5 ){
                 </td>
             
 
-            <td class="description last"><p>anything compatible to the
-SaneDate constructor or a SaneDate instance</p></td>
+            <td class="description last"><p>a SaneDate, or anything the
+constructor takes as its first argument</p></td>
         </tr>
 
     
@@ -3859,6 +4316,8 @@ SaneDate constructor or a SaneDate instance</p></td>
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -3872,7 +4331,7 @@ SaneDate constructor or a SaneDate instance</p></td>
                 </td>
             
 
-            <td class="description last"><p>defines if time should be considered</p></td>
+            <td class="description last"><p>&quot;date&quot; to ignore the time of day</p></td>
         </tr>
 
     
@@ -3898,6 +4357,8 @@ SaneDate constructor or a SaneDate instance</p></td>
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -3911,7 +4372,7 @@ SaneDate constructor or a SaneDate instance</p></td>
                 </td>
             
 
-            <td class="description last"><p>defines if milliseconds should be considered if type is &quot;datetime&quot;</p></td>
+            <td class="description last"><p>false to ignore milliseconds in a &quot;datetime&quot; comparison</p></td>
         </tr>
 
     
@@ -3952,12 +4413,19 @@ SaneDate constructor or a SaneDate instance</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1070">line 1070</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1156">line 1156</a>
     </li></ul></dd>
     
 
     
 
+    
+    <dt class="tag-see">See:</dt>
+    <dd class="tag-see">
+        <ul>
+            <li>compareTo</li>
+        </ul>
+    </dd>
     
 
     
@@ -3980,7 +4448,7 @@ SaneDate constructor or a SaneDate instance</p></td>
 <dl>
     <dt>
         <div class="param-desc">
-        <p>if compare date is not usable</p>
+        <p>if the other date is not usable</p>
         </div>
     </dt>
     <dd></dd>
@@ -4008,7 +4476,7 @@ SaneDate constructor or a SaneDate instance</p></td>
 
         
 <div class="param-desc">
-    true if SaneDate is later than compare value
+    true if this date is later
 </div>
 
 
@@ -4030,11 +4498,316 @@ SaneDate constructor or a SaneDate instance</p></td>
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>const now = new SaneDate();
-const theFuture = now.clone().forward({days : 1, hours : 2, minutes : 3, seconds : 4, milliseconds : 5});
-now.isAfter(theFuture)
-//=> false
-theFuture.isAfter(now)
+    <pre class="prettyprint"><code>new SaneDate('2016-04-07').isAfter('2016-04-08');
+//=> false</code></pre>
+
+
+
+        
+            
+
+    
+
+    <h4 class="name" id="isBefore"><span class="type-signature"></span>isBefore<span class="signature">(initialValueOrSaneDate, type<span class="signature-attributes">opt, nullable</span>, withMilliseconds<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; {boolean}</span></h4>
+
+    
+
+
+
+<div class="description">
+    <p>Returns whether the SaneDate is earlier than another date.</p>
+</div>
+
+
+
+
+
+
+
+
+
+    <h5>Parameters:</h5>
+    
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+        <th>Attributes</th>
+        
+
+        
+        <th>Default</th>
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>initialValueOrSaneDate</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Date</span>
+|
+
+<span class="param-type"><a href="SaneDate.html">SaneDate</a></span>
+|
+
+<span class="param-type"><a href="Dates.html#.TypeDef_DateLike">TypeDef_DateLike</a></span>
+|
+
+<span class="param-type">string</span>
+|
+
+<span class="param-type">number</span>
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                </td>
+            
+
+            <td class="description last"><p>a SaneDate, or anything the
+constructor takes as its first argument</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>type</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">"datetime"</span>
+|
+
+<span class="param-type">"date"</span>
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+                    &lt;nullable><br>
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    'datetime'
+                
+                </td>
+            
+
+            <td class="description last"><p>&quot;date&quot; to ignore the time of day</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>withMilliseconds</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">boolean</span>
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+                    &lt;nullable><br>
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    true
+                
+                </td>
+            
+
+            <td class="description last"><p>false to ignore milliseconds in a &quot;datetime&quot; comparison</p></td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+
+
+
+
+
+<dl class="details">
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1135">line 1135</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+    <dt class="tag-see">See:</dt>
+    <dd class="tag-see">
+        <ul>
+            <li>compareTo</li>
+        </ul>
+    </dd>
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+<h5>Throws:</h5>
+
+        
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if the other date is not usable</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+
+    
+
+
+<h5>Returns:</h5>
+
+        
+<div class="param-desc">
+    true if this date is earlier
+</div>
+
+
+
+<dl>
+    <dt>
+        Type
+    </dt>
+    <dd>
+        
+<span class="param-type">boolean</span>
+
+
+    </dd>
+</dl>
+
+    
+
+
+    <h5>Example</h5>
+    
+    <pre class="prettyprint"><code>new SaneDate('2016-04-07').isBefore('2016-04-08');
 //=> true</code></pre>
 
 
@@ -4044,14 +4817,14 @@ theFuture.isAfter(now)
 
     
 
-    <h4 class="name" id="isBefore"><span class="type-signature"></span>isBefore<span class="signature">(initialValueOrSaneDate, type<span class="signature-attributes">opt</span>, withMilliseconds<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {boolean}</span></h4>
+    <h4 class="name" id="isSame"><span class="type-signature"></span>isSame<span class="signature">(initialValueOrSaneDate, type<span class="signature-attributes">opt, nullable</span>, withMilliseconds<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; {boolean}</span></h4>
 
     
 
 
 
 <div class="description">
-    <p>Returns if the SaneDate is earlier on the time axis than the comparison value.</p>
+    <p>Returns whether the SaneDate is at the same moment as another date, or on the same date.</p>
 </div>
 
 
@@ -4131,8 +4904,8 @@ theFuture.isAfter(now)
                 </td>
             
 
-            <td class="description last"><p>anything compatible to the
-SaneDate constructor or a SaneDate instance</p></td>
+            <td class="description last"><p>a SaneDate, or anything the
+constructor takes as its first argument</p></td>
         </tr>
 
     
@@ -4161,6 +4934,8 @@ SaneDate constructor or a SaneDate instance</p></td>
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -4174,7 +4949,7 @@ SaneDate constructor or a SaneDate instance</p></td>
                 </td>
             
 
-            <td class="description last"><p>defines if time should be considered</p></td>
+            <td class="description last"><p>&quot;date&quot; to ignore the time of day</p></td>
         </tr>
 
     
@@ -4200,6 +4975,8 @@ SaneDate constructor or a SaneDate instance</p></td>
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -4213,7 +4990,7 @@ SaneDate constructor or a SaneDate instance</p></td>
                 </td>
             
 
-            <td class="description last"><p>defines if milliseconds should be considered if type is &quot;datetime&quot;</p></td>
+            <td class="description last"><p>false to ignore milliseconds in a &quot;datetime&quot; comparison</p></td>
         </tr>
 
     
@@ -4254,12 +5031,19 @@ SaneDate constructor or a SaneDate instance</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1046">line 1046</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1177">line 1177</a>
     </li></ul></dd>
     
 
     
 
+    
+    <dt class="tag-see">See:</dt>
+    <dd class="tag-see">
+        <ul>
+            <li>compareTo</li>
+        </ul>
+    </dd>
     
 
     
@@ -4282,7 +5066,7 @@ SaneDate constructor or a SaneDate instance</p></td>
 <dl>
     <dt>
         <div class="param-desc">
-        <p>if compare date is not usable</p>
+        <p>if the other date is not usable</p>
         </div>
     </dt>
     <dd></dd>
@@ -4310,7 +5094,7 @@ SaneDate constructor or a SaneDate instance</p></td>
 
         
 <div class="param-desc">
-    true if SaneDate is earlier than compare value
+    true if both are the same
 </div>
 
 
@@ -4332,12 +5116,8 @@ SaneDate constructor or a SaneDate instance</p></td>
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>const now = new SaneDate();
-const theFuture = now.clone().forward({days : 1, hours : 2, minutes : 3, seconds : 4, milliseconds : 5});
-now.isBefore(theFuture)
-//=> true
-theFuture.isBefore(now)
-//=> false</code></pre>
+    <pre class="prettyprint"><code>new SaneDate('2016-04-07T09:00:00').isSame('2016-04-07T18:00:00', 'date');
+//=> true</code></pre>
 
 
 
@@ -4346,14 +5126,21 @@ theFuture.isBefore(now)
 
     
 
-    <h4 class="name" id="isSame"><span class="type-signature"></span>isSame<span class="signature">(initialValueOrSaneDate, type<span class="signature-attributes">opt</span>, withMilliseconds<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {boolean}</span></h4>
+    <h4 class="name" id="move"><span class="type-signature"></span>move<span class="signature">(unitOrOffsets, amount<span class="signature-attributes">opt, nullable</span>, allowOverflow<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; {<a href="SaneDate.html">SaneDate</a>}</span></h4>
 
     
 
 
 
 <div class="description">
-    <p>Returns if the SaneDate is at the same time as the comparison value.</p>
+    <p>Moves the date by an amount of a unit, or by several units at once; negative amounts move back.</p>
+<p>Years, months and days move by the calendar and keep the time of day, also across a change to daylight saving
+time; hours and smaller units move by elapsed time. Several units apply from years down to milliseconds. In
+local time, a calendar move that lands in an hour skipped by the change to daylight saving time moves on by the
+skipped hour (02:30 becomes 03:30), so a long move never fails for that.</p>
+<p>Days roll over into the next months and years. Months and years that would land on a day the target month does
+not have end on its last day instead (January 31 plus one month is February 28 or 29), unless allowOverflow lets
+the date roll over into the next month, as a JavaScript Date does (March 2 or 3).</p>
 </div>
 
 
@@ -4393,334 +5180,13 @@ theFuture.isBefore(now)
 
         <tr>
             
-                <td class="name"><code>initialValueOrSaneDate</code></td>
+                <td class="name"><code>unitOrOffsets</code></td>
             
 
             <td class="type">
             
                 
-<span class="param-type">Date</span>
-|
-
-<span class="param-type"><a href="SaneDate.html">SaneDate</a></span>
-|
-
-<span class="param-type"><a href="Dates.html#.TypeDef_DateLike">TypeDef_DateLike</a></span>
-|
-
-<span class="param-type">string</span>
-|
-
-<span class="param-type">number</span>
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                </td>
-            
-
-            <td class="description last"><p>anything compatible to the
-SaneDate constructor or a SaneDate instance</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>type</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">"datetime"</span>
-|
-
-<span class="param-type">"date"</span>
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    'datetime'
-                
-                </td>
-            
-
-            <td class="description last"><p>defines if time should be considered</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>withMilliseconds</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">boolean</span>
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    true
-                
-                </td>
-            
-
-            <td class="description last"><p>defines if milliseconds should be considered if type is &quot;datetime&quot;</p></td>
-        </tr>
-
-    
-    </tbody>
-</table>
-
-
-
-
-
-
-<dl class="details">
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1095">line 1095</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-
-
-
-
-
-
-
-<h5>Throws:</h5>
-
-        
-
-<dl>
-    <dt>
-        <div class="param-desc">
-        <p>if compare date is not usable</p>
-        </div>
-    </dt>
-    <dd></dd>
-    <dt>
-        <dl>
-            <dt>
-                Type
-            </dt>
-            <dd>
-                
-<span class="param-type">Error</span>
-
-
-            </dd>
-        </dl>
-    </dt>
-    <dd></dd>
-</dl>
-
-
-    
-
-
-<h5>Returns:</h5>
-
-        
-<div class="param-desc">
-    true if SaneDate is at the same time as the compare value
-</div>
-
-
-
-<dl>
-    <dt>
-        Type
-    </dt>
-    <dd>
-        
-<span class="param-type">boolean</span>
-
-
-    </dd>
-</dl>
-
-    
-
-
-    <h5>Example</h5>
-    
-    <pre class="prettyprint"><code>const now = new SaneDate();
-const theFuture = now.clone();
-now.isSame(theFuture)
-//=> true
-theFuture.forward({days : 1, hours : 2, minutes : 3, seconds : 4, milliseconds : 5});
-theFuture.isSame(now)
-//=> false</code></pre>
-
-
-
-        
-            
-
-    
-
-    <h4 class="name" id="move"><span class="type-signature"></span>move<span class="signature">(part, amount<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {<a href="SaneDate.html">SaneDate</a>}</span></h4>
-
-    
-
-
-
-<div class="description">
-    <p>Move the date a defined offset to the past or the future.</p>
-</div>
-
-
-
-
-
-
-
-
-
-    <h5>Parameters:</h5>
-    
-
-<table class="params">
-    <thead>
-    <tr>
-        
-        <th>Name</th>
-        
-
-        <th>Type</th>
-
-        
-        <th>Attributes</th>
-        
-
-        
-        <th>Default</th>
-        
-
-        <th class="last">Description</th>
-    </tr>
-    </thead>
-
-    <tbody>
-    
-
-        <tr>
-            
-                <td class="name"><code>part</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">"years"</span>
-|
-
-<span class="param-type">"months"</span>
-|
-
-<span class="param-type">"days"</span>
-|
-
-<span class="param-type">"hours"</span>
-|
-
-<span class="param-type">"minutes"</span>
-|
-
-<span class="param-type">"seconds"</span>
-|
-
-<span class="param-type">"milliseconds"</span>
+<span class="param-type"><a href="Dates.html#.TypeDef_TimeUnit">TypeDef_TimeUnit</a></span>
 |
 
 <span class="param-type"><a href="Dates.html#.TypeDef_TimeOffset">TypeDef_TimeOffset</a></span>
@@ -4745,8 +5211,7 @@ theFuture.isSame(now)
                 </td>
             
 
-            <td class="description last"><p>the name
-of the date part to change, or a dictionary of part/amount pairs ({hours : -1, seconds : 30})</p></td>
+            <td class="description last"><p>the unit to move by, or amounts by unit</p></td>
         </tr>
 
     
@@ -4772,6 +5237,8 @@ of the date part to change, or a dictionary of part/amount pairs ({hours : -1, s
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -4785,7 +5252,48 @@ of the date part to change, or a dictionary of part/amount pairs ({hours : -1, s
                 </td>
             
 
-            <td class="description last"><p>negative or positive integer defining the offset from the current date</p></td>
+            <td class="description last"><p>the amount, an integer; ignored with amounts by unit</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>allowOverflow</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">boolean</span>
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+                    &lt;nullable><br>
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    false
+                
+                </td>
+            
+
+            <td class="description last"><p>true to let month and year moves roll over into the next month</p></td>
         </tr>
 
     
@@ -4826,12 +5334,21 @@ of the date part to change, or a dictionary of part/amount pairs ({hours : -1, s
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1114">line 1114</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1217">line 1217</a>
     </li></ul></dd>
     
 
     
 
+    
+    <dt class="tag-see">See:</dt>
+    <dd class="tag-see">
+        <ul>
+            <li>forward</li>
+        
+            <li>backward</li>
+        </ul>
+    </dd>
     
 
     
@@ -4848,13 +5365,13 @@ of the date part to change, or a dictionary of part/amount pairs ({hours : -1, s
 
 
 <h5>Throws:</h5>
-
-        
+<ul>
+        <li>
 
 <dl>
     <dt>
         <div class="param-desc">
-        <p>on invalid part name</p>
+        <p>if a unit is unknown or an amount is no integer</p>
         </div>
     </dt>
     <dd></dd>
@@ -4874,15 +5391,42 @@ of the date part to change, or a dictionary of part/amount pairs ({hours : -1, s
     <dd></dd>
 </dl>
 
-
+</li>
     
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if the result is outside the years 0 to 9999</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    </ul>
 
 
 <h5>Returns:</h5>
 
         
 <div class="param-desc">
-    the SaneDate instance
+    the SaneDate itself, moved
 </div>
 
 
@@ -4904,8 +5448,128 @@ of the date part to change, or a dictionary of part/amount pairs ({hours : -1, s
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>let d = new SaneDate();
-d = d.move('years', 10).move('milliseconds', -1);</code></pre>
+    <pre class="prettyprint"><code>const invoice = new SaneDate('2016-01-31T10:00:00Z', null, null, null, null, null, null, true);
+
+invoice.move('months', 1).getIsoString();
+//=> '2016-02-29T10:00:00Z'
+
+invoice.move({days : -1, hours : 2}).getIsoString();
+//=> '2016-02-28T12:00:00Z'
+
+new SaneDate('2016-01-31T10:00:00Z', null, null, null, null, null, null, true)
+  .move('months', 1, true).getIsoDateString();
+//=> '2016-03-02'</code></pre>
+
+
+
+        
+            
+
+    
+
+    <h4 class="name" id="toJSON"><span class="type-signature"></span>toJSON<span class="signature">()</span><span class="type-signature"> &rarr; {string}</span></h4>
+
+    
+
+
+
+<div class="description">
+    <p>Returns the ISO string, as <code>getIsoString()</code> does, so <code>JSON.stringify</code> writes a SaneDate as one, as it does a
+Date.</p>
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+<dl class="details">
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line1005">line 1005</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+
+
+<h5>Returns:</h5>
+
+        
+<div class="param-desc">
+    the ISO string
+</div>
+
+
+
+<dl>
+    <dt>
+        Type
+    </dt>
+    <dd>
+        
+<span class="param-type">string</span>
+
+
+    </dd>
+</dl>
+
+    
+
+
+    <h5>Example</h5>
+    
+    <pre class="prettyprint"><code>JSON.stringify({start : new SaneDate('2016-04-07T13:37:00Z', null, null, null, null, null, null, true)});
+//=> '{"start":"2016-04-07T13:37:00Z"}'</code></pre>
 
 
 
@@ -4931,7 +5595,7 @@ d = d.move('years', 10).move('milliseconds', -1);</code></pre>
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Dec 18 2026 10:38:37 GMT+0000 (Coordinated Universal Time)
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Dec 18 2026 14:23:22 GMT+0000 (Coordinated Universal Time)
 </footer>
 
 <script> prettyPrint(); </script>

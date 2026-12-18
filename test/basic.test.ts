@@ -935,8 +935,10 @@ test('Deferred', async (ava:ExecutionContext):Promise<void> => {
 	ava.true(answer.isSettled());
 
 	// rejected from outside, catch gets the reason
-	const failure:Deferred<boolean> = new Deferred();
-	const caught:Promise<string> = failure.catch((error:Error):string => error.message);
+	const
+		failure:Deferred<boolean> = new Deferred(),
+		caught:Promise<string> = failure.catch((error:Error):string => error.message)
+	;
 
 	failure.reject(new Error('blimey!'));
 
@@ -944,8 +946,10 @@ test('Deferred', async (ava:ExecutionContext):Promise<void> => {
 	ava.is(failure.status, 'rejected');
 
 	// the second handler of then handles a rejection as well
-	const refusal:Deferred<unknown> = new Deferred();
-	const refused:Promise<unknown> = refusal.then(():string => 'fulfilled', (reason:unknown):unknown => reason);
+	const
+		refusal:Deferred<unknown> = new Deferred(),
+		refused:Promise<unknown> = refusal.then(():string => 'fulfilled', (reason:unknown):unknown => reason)
+	;
 
 	refusal.reject(42);
 

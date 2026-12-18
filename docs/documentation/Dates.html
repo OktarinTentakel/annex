@@ -37,6 +37,9 @@
     <div class="container-overview">
     
         
+            <div class="description"><p>Dates formatted for people, and SaneDate, a date that refuses to roll over silently: it reads and writes ISO
+strings, works in local time or UTC, moves by calendar units and throws instead of guessing.</p></div>
+        
 
         
 
@@ -70,7 +73,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line5">line 5</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line12">line 12</a>
     </li></ul></dd>
     
 
@@ -109,6 +112,10 @@
 
 
 
+
+<div class="description">
+    <p>Any object that can tell its moment as an ISO string, through one of these methods, as SaneDate accepts it.</p>
+</div>
 
 
 
@@ -178,8 +185,7 @@
 
             
 
-            <td class="description last"><p>Returns the value as an ISO string (one version has to be
-implemented).</p></td>
+            <td class="description last"><p>returns the ISO string, as Date's does</p></td>
         </tr>
 
     
@@ -210,8 +216,7 @@ implemented).</p></td>
 
             
 
-            <td class="description last"><p>Returns the value as an ISO string (one version has to be
-implemented).</p></td>
+            <td class="description last"><p>returns the ISO string</p></td>
         </tr>
 
     
@@ -242,8 +247,7 @@ implemented).</p></td>
 
             
 
-            <td class="description last"><p>Returns the value as an ISO string (one version has to
-be implemented).</p></td>
+            <td class="description last"><p>returns the ISO string</p></td>
         </tr>
 
     
@@ -274,8 +278,7 @@ be implemented).</p></td>
 
             
 
-            <td class="description last"><p>Returns the value as an ISO string (one version has to
-be implemented).</p></td>
+            <td class="description last"><p>returns the ISO string, as SaneDate's does</p></td>
         </tr>
 
     
@@ -314,7 +317,7 @@ be implemented).</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line275">line 275</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line515">line 515</a>
     </li></ul></dd>
     
 
@@ -342,7 +345,7 @@ be implemented).</p></td>
 
 
 <div class="description">
-    <p>Returns the value of a date-like object as an ISO string.</p>
+    <p>Returns the ISO string of a date-like object.</p>
 </div>
 
 
@@ -386,7 +389,7 @@ be implemented).</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line266">line 266</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line506">line 506</a>
     </li></ul></dd>
     
 
@@ -413,7 +416,7 @@ be implemented).</p></td>
 
         
 <div class="param-desc">
-    the value as an ISO string
+    the ISO string
 </div>
 
 
@@ -436,10 +439,94 @@ be implemented).</p></td>
 
             
                 
+<h4 class="name" id=".TypeDef_DateTimeFormatOptions">TypeDef_DateTimeFormatOptions</h4>
+
+
+
+
+<div class="description">
+    <p>Options for <code>Intl.DateTimeFormat</code>, as <code>format</code> passes them on.</p>
+</div>
+
+
+
+    <h5>Type:</h5>
+    <ul>
+        <li>
+            
+<span class="param-type">Intl.DateTimeFormatOptions</span>
+
+
+        </li>
+    </ul>
+
+
+
+
+
+<dl class="details">
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line367">line 367</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+    <dt class="tag-see">See:</dt>
+    <dd class="tag-see">
+        <ul>
+            <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat#options">https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat#options</a></li>
+        </ul>
+    </dd>
+    
+
+    
+</dl>
+
+
+
+
+
+
+            
+                
 <h4 class="name" id=".TypeDef_TimeDelta">TypeDef_TimeDelta</h4>
 
 
 
+
+<div class="description">
+    <p>A time span split into units, as <code>SaneDate#getDelta</code> returns it: from its largest unit down to milliseconds, all
+of them whole numbers; the units above the largest one are missing.</p>
+</div>
 
 
 
@@ -475,8 +562,6 @@ be implemented).</p></td>
         
 
         
-        <th>Default</th>
-        
 
         <th class="last">Description</th>
     </tr>
@@ -506,20 +591,12 @@ be implemented).</p></td>
                 
 
                 
-                    &lt;nullable><br>
-                
                 </td>
             
 
             
-                <td class="default">
-                
-                    null
-                
-                </td>
-            
 
-            <td class="description last"><p>negative or positive integer defining the offset from the current date in days</p></td>
+            <td class="description last"><p>whole days of 24 hours</p></td>
         </tr>
 
     
@@ -545,20 +622,12 @@ be implemented).</p></td>
                 
 
                 
-                    &lt;nullable><br>
-                
                 </td>
             
 
             
-                <td class="default">
-                
-                    null
-                
-                </td>
-            
 
-            <td class="description last"><p>negative or positive integer defining the offset from the current date in hours</p></td>
+            <td class="description last"><p>whole hours</p></td>
         </tr>
 
     
@@ -584,20 +653,12 @@ be implemented).</p></td>
                 
 
                 
-                    &lt;nullable><br>
-                
                 </td>
             
 
             
-                <td class="default">
-                
-                    null
-                
-                </td>
-            
 
-            <td class="description last"><p>negative or positive integer defining the offset from the current date in minutes</p></td>
+            <td class="description last"><p>whole minutes</p></td>
         </tr>
 
     
@@ -623,20 +684,12 @@ be implemented).</p></td>
                 
 
                 
-                    &lt;nullable><br>
-                
                 </td>
             
 
             
-                <td class="default">
-                
-                    null
-                
-                </td>
-            
 
-            <td class="description last"><p>negative or positive integer defining the offset from the current date in seconds</p></td>
+            <td class="description last"><p>whole seconds</p></td>
         </tr>
 
     
@@ -662,20 +715,12 @@ be implemented).</p></td>
                 
 
                 
-                    &lt;nullable><br>
-                
                 </td>
             
 
             
-                <td class="default">
-                
-                    null
-                
-                </td>
-            
 
-            <td class="description last"><p>negative or positive integer defining the offset from the current date in milliseconds</p></td>
+            <td class="description last"><p>milliseconds</p></td>
         </tr>
 
     
@@ -714,7 +759,7 @@ be implemented).</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line304">line 304</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line545">line 545</a>
     </li></ul></dd>
     
 
@@ -736,6 +781,11 @@ be implemented).</p></td>
 
 
 
+
+<div class="description">
+    <p>Amounts to move a SaneDate by, per unit; negative amounts move back. Units are applied from years down to
+milliseconds.</p>
+</div>
 
 
 
@@ -815,7 +865,7 @@ be implemented).</p></td>
                 </td>
             
 
-            <td class="description last"><p>negative or positive integer defining the offset from the current date in years</p></td>
+            <td class="description last"><p>whole years</p></td>
         </tr>
 
     
@@ -854,7 +904,7 @@ be implemented).</p></td>
                 </td>
             
 
-            <td class="description last"><p>negative or positive integer defining the offset from the current date in months</p></td>
+            <td class="description last"><p>whole months</p></td>
         </tr>
 
     
@@ -893,7 +943,7 @@ be implemented).</p></td>
                 </td>
             
 
-            <td class="description last"><p>negative or positive integer defining the offset from the current date in days</p></td>
+            <td class="description last"><p>whole days</p></td>
         </tr>
 
     
@@ -932,7 +982,7 @@ be implemented).</p></td>
                 </td>
             
 
-            <td class="description last"><p>negative or positive integer defining the offset from the current date in hours</p></td>
+            <td class="description last"><p>whole hours</p></td>
         </tr>
 
     
@@ -971,7 +1021,7 @@ be implemented).</p></td>
                 </td>
             
 
-            <td class="description last"><p>negative or positive integer defining the offset from the current date in minutes</p></td>
+            <td class="description last"><p>whole minutes</p></td>
         </tr>
 
     
@@ -1010,7 +1060,7 @@ be implemented).</p></td>
                 </td>
             
 
-            <td class="description last"><p>negative or positive integer defining the offset from the current date in seconds</p></td>
+            <td class="description last"><p>whole seconds</p></td>
         </tr>
 
     
@@ -1049,7 +1099,7 @@ be implemented).</p></td>
                 </td>
             
 
-            <td class="description last"><p>negative or positive integer defining the offset from the current date in milliseconds</p></td>
+            <td class="description last"><p>whole milliseconds</p></td>
         </tr>
 
     
@@ -1088,7 +1138,187 @@ be implemented).</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line290">line 290</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line528">line 528</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+            
+                
+<h4 class="name" id=".TypeDef_TimeUnit">TypeDef_TimeUnit</h4>
+
+
+
+
+<div class="description">
+    <p>A unit SaneDate moves by.</p>
+</div>
+
+
+
+    <h5>Type:</h5>
+    <ul>
+        <li>
+            
+<span class="param-type">"years"</span>
+|
+
+<span class="param-type">"months"</span>
+|
+
+<span class="param-type">"days"</span>
+|
+
+<span class="param-type">"hours"</span>
+|
+
+<span class="param-type">"minutes"</span>
+|
+
+<span class="param-type">"seconds"</span>
+|
+
+<span class="param-type">"milliseconds"</span>
+
+
+        </li>
+    </ul>
+
+
+
+
+
+<dl class="details">
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line560">line 560</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+            
+                
+<h4 class="name" id=".TypeDef_WeekDayName">TypeDef_WeekDayName</h4>
+
+
+
+
+<div class="description">
+    <p>A day of the week, in English and lower case.</p>
+</div>
+
+
+
+    <h5>Type:</h5>
+    <ul>
+        <li>
+            
+<span class="param-type">"monday"</span>
+|
+
+<span class="param-type">"tuesday"</span>
+|
+
+<span class="param-type">"wednesday"</span>
+|
+
+<span class="param-type">"thursday"</span>
+|
+
+<span class="param-type">"friday"</span>
+|
+
+<span class="param-type">"saturday"</span>
+|
+
+<span class="param-type">"sunday"</span>
+
+
+        </li>
+    </ul>
+
+
+
+
+
+<dl class="details">
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line568">line 568</a>
     </li></ul></dd>
     
 
@@ -1124,7 +1354,7 @@ be implemented).</p></td>
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Dec 18 2026 10:38:37 GMT+0000 (Coordinated Universal Time)
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Dec 18 2026 14:23:22 GMT+0000 (Coordinated Universal Time)
 </footer>
 
 <script> prettyPrint(); </script>

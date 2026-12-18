@@ -70,7 +70,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line103">line 103</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line378">line 378</a>
     </li></ul></dd>
     
 
@@ -106,41 +106,35 @@
 
     
 
-    <h4 class="name" id="formatDates"><span class="type-signature"></span>format<span class="signature">(date, definition<span class="signature-attributes">opt</span>, locale<span class="signature-attributes">opt</span>, type<span class="signature-attributes">opt</span>, options<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; {string}</span></h4>
+    <h4 class="name" id="format"><span class="type-signature"></span>format<span class="signature">(date, definition<span class="signature-attributes">opt, nullable</span>, locale<span class="signature-attributes">opt, nullable</span>, type<span class="signature-attributes">opt, nullable</span>, options<span class="signature-attributes">opt, nullable</span>)</span><span class="type-signature"> &rarr; {string}</span></h4>
 
     
 
 
 
 <div class="description">
-    <p>Returns a formatted string, representing the date in a verbose, non-technical or custom way.</p>
-<p>Under the hood, this uses Intl.DateTimeFormat, which is widely supported and convenient to use
-for most widely used locales.</p>
-<p>The &quot;definition&quot; may be a format shortcut (&quot;full&quot;, &quot;long&quot;, &quot;medium&quot; or &quot;short&quot;) for &quot;dateStyle&quot;
-(and &quot;timeStyle&quot; if the &quot;type&quot; is &quot;datetime&quot;) or a format string, for a custom format, using these tokens:</p>
-<p>YY      18         two-digit year;
-YYYY    2018       four-digit year;
-M       1-12       the month, beginning at 1;
-MM      01-12      the month, 2-digits;
-D       1-31       the day of the month;
-DD      01-31      the day of the month, 2-digits;
-H       0-23       the hour;
-HH      00-23      the hour, 2-digits;
-h       1-12       the hour, 12-hour clock;
-hh      01-12      the hour, 12-hour clock, 2-digits;
-m       0-59       the minute;
-mm      00-59      the minute, 2-digits;
-s       0-59       the second;
-ss      00-59      the second, 2-digits;
-SSS     000-999    the millisecond, 3-digits;
-Z       +05:00     the offset from UTC, ±HH:mm;
-ZZ      +0500      the offset from UTC, ±HHmm;
-A       AM PM;
-a       am pm;</p>
-<p>Using these, you could create your own ISO string like this:
-&quot;YYYY-MM-DDTHH:mm:ss.SSSZ&quot;</p>
-<p>If you use &quot;full&quot;, &quot;long&quot;, &quot;medium&quot; or &quot;short&quot; instead, you'll use the DateTimeFormatters built-in, preset
-format styles for localized dates, based on the given locale(s).</p>
+    <p>Formats a date for people: in a localized preset style, or in a format of your own made of tokens.</p>
+<p><strong>Preset styles</strong> (&quot;full&quot;, &quot;long&quot;, &quot;medium&quot;, &quot;short&quot;) use <code>Intl.DateTimeFormat</code> with that <code>dateStyle</code>, and
+<code>timeStyle</code> for the time, as &quot;type&quot; asks. &quot;none&quot; or no definition uses only the given options. The locale may be a
+list of fallbacks; &quot;en-US&quot; is always the last one.</p>
+<p><strong>A format of your own</strong> is any other string. These tokens are replaced, everything else stays, and text in
+square brackets is kept as it is, without the brackets:</p>
+<ul>
+<li><code>YYYY</code> 2018, <code>YY</code> 18: the year in at least four digits, with a minus before year 0 (-0001), and its last two
+digits, without a minus; a SaneDate in year 0 can fall into year -1 in a zone west of UTC</li>
+<li><code>M</code> 1–12, <code>MM</code> 01–12: the month</li>
+<li><code>D</code> 1–31, <code>DD</code> 01–31: the day of the month</li>
+<li><code>H</code> 0–23, <code>HH</code> 00–23: the hour</li>
+<li><code>h</code> 1–12, <code>hh</code> 01–12: the hour on a 12-hour clock</li>
+<li><code>m</code> 0–59, <code>mm</code> 00–59: the minute</li>
+<li><code>s</code> 0–59, <code>ss</code> 00–59: the second</li>
+<li><code>SSS</code> 000–999: the millisecond</li>
+<li><code>Z</code> +05:00, <code>ZZ</code> +0500: the offset from UTC</li>
+<li><code>A</code> AM/PM, <code>a</code> am/pm</li>
+</ul>
+<p>So <code>'YYYY-MM-DDTHH:mm:ss.SSSZ'</code> is an ISO string with offset for the years 0 to 9999, which SaneDate and Date read.
+Offsets with seconds, as local mean times before standard time zones have, are written to the minute. Such a
+format is not localized; of the options, only <code>timeZone</code> applies, local time without one.</p>
 </div>
 
 
@@ -249,6 +243,8 @@ format styles for localized dates, based on the given locale(s).</p>
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -262,10 +258,8 @@ format styles for localized dates, based on the given locale(s).</p>
                 </td>
             
 
-            <td class="description last"><p>either a preset style to quickly define
-a format style, by setting shortcuts for dateStyle and timeStyle (if type is &quot;datetime&quot;),
-set to &quot;none&quot; or nullish value to skip formatting;
-alternatively, define this as a format string to use a custom format</p></td>
+            <td class="description last"><p>a preset style, &quot;none&quot; or null for
+the options alone, or a format of your own</p></td>
         </tr>
 
     
@@ -294,6 +288,8 @@ alternatively, define this as a format string to use a custom format</p></td>
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -307,8 +303,7 @@ alternatively, define this as a format string to use a custom format</p></td>
                 </td>
             
 
-            <td class="description last"><p>locale to use for date format and text generation,
-use an array to define fallback; always falls back to &quot;en-US&quot; if nothing else works</p></td>
+            <td class="description last"><p>the locale for preset styles, or a list of fallbacks</p></td>
         </tr>
 
     
@@ -340,6 +335,8 @@ use an array to define fallback; always falls back to &quot;en-US&quot; if nothi
                 
 
                 
+                    &lt;nullable><br>
+                
 
                 
                 </td>
@@ -353,7 +350,7 @@ use an array to define fallback; always falls back to &quot;en-US&quot; if nothi
                 </td>
             
 
-            <td class="description last"><p>defines which parts should be rendered</p></td>
+            <td class="description last"><p>which parts a preset style shows</p></td>
         </tr>
 
     
@@ -366,7 +363,7 @@ use an array to define fallback; always falls back to &quot;en-US&quot; if nothi
             <td class="type">
             
                 
-<span class="param-type">DateTimeFormatOptions</span>
+<span class="param-type"><a href="Dates.html#.TypeDef_DateTimeFormatOptions">TypeDef_DateTimeFormatOptions</a></span>
 
 
             
@@ -394,8 +391,8 @@ use an array to define fallback; always falls back to &quot;en-US&quot; if nothi
                 </td>
             
 
-            <td class="description last"><p>options to pass to the Intl.DateTimeFormat constructor;
-is applied last, so should override anything defined before</p></td>
+            <td class="description last"><p>options for <code>Intl.DateTimeFormat</code>, applied after the
+preset style, so they win; <code>timeZone</code> also applies to a format of your own</p></td>
         </tr>
 
     
@@ -436,7 +433,7 @@ is applied last, so should override anything defined before</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line166">line 166</a>
+        <a href="dates.js.html">dates.js</a>, <a href="dates.js.html#line439">line 439</a>
     </li></ul></dd>
     
 
@@ -446,9 +443,9 @@ is applied last, so should override anything defined before</p></td>
     <dt class="tag-see">See:</dt>
     <dd class="tag-see">
         <ul>
-            <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat">https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat</a></li>
+            <li><a href="SaneDate.html#format">SaneDate#format</a></li>
         
-            <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat#style_shortcuts">https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat#style_shortcuts</a></li>
+            <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat">https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat</a></li>
         </ul>
     </dd>
     
@@ -466,13 +463,96 @@ is applied last, so should override anything defined before</p></td>
 
 
 
+<h5>Throws:</h5>
+<ul>
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if date is no valid Date</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if type is none of &quot;datetime&quot;, &quot;date&quot; and &quot;time&quot;</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    
+        <li>
+
+<dl>
+    <dt>
+        <div class="param-desc">
+        <p>if a locale is malformed, or the time zone or another option unknown to the browser</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl>
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">RangeError</span>
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+</li>
+    </ul>
 
 
 <h5>Returns:</h5>
 
         
 <div class="param-desc">
-    - the formatted date/time string
+    the formatted date
 </div>
 
 
@@ -494,11 +574,19 @@ is applied last, so should override anything defined before</p></td>
 
     <h5>Example</h5>
     
-    <pre class="prettyprint"><code>format(new Date(), 'de-DE', 'long', 'datetime', {timeZone : 'UTC'})
-//=> '12. Dezember 2023 um 02:00:00 UTC'
+    <pre class="prettyprint"><code>const launch = new Date('2016-02-28T18:35:06.700Z');
 
-format(new Date(), 'YYYY-MM-DDTHH:mm:ss.SSSZ')
-//=> '2023-12-12T02:00:00'</code></pre>
+format(launch, 'long', 'de-DE', 'datetime', {timeZone : 'UTC'});
+//=> '28. Februar 2016 um 18:35:06 UTC'
+
+format(launch, 'medium', 'en-GB', 'date', {timeZone : 'UTC'});
+//=> '28 Feb 2016'
+
+format(launch, 'YYYY-MM-DDTHH:mm:ss.SSSZ', null, null, {timeZone : 'Europe/Berlin'});
+//=> '2016-02-28T19:35:06.700+01:00'
+
+format(launch, 'D.M.YYYY [at] h:mm a', null, null, {timeZone : 'UTC'});
+//=> '28.2.2016 at 6:35 pm'</code></pre>
 
 
 
@@ -524,7 +612,7 @@ format(new Date(), 'YYYY-MM-DDTHH:mm:ss.SSSZ')
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Dec 18 2026 10:38:37 GMT+0000 (Coordinated Universal Time)
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Dec 18 2026 14:23:22 GMT+0000 (Coordinated Universal Time)
 </footer>
 
 <script> prettyPrint(); </script>

@@ -10,6 +10,8 @@ import {
 	fire,
 	emit,
 	offDetachedElements,
+	onSwipe,
+	offSwipe,
 	POST_MESSAGE_MAP,
 	onPostMessage,
 	offPostMessage,
@@ -477,6 +479,24 @@ test.serial('offDetachedElements', assert => {
 
 
 
+test.serial('onSwipe & offSwipe', assert => {
+	const handler = () => {};
+
+	// the namespace comes fourth, as in onSwipe's last parameter
+	onSwipe(foo, 'left', handler, 0.2, false, 'foobar-swipe');
+	assert.is(offSwipe(foo, 'left', null, 'other-swipe'), 0);
+	assert.true(offSwipe(foo, 'left', null, 'foobar-swipe') > 0);
+	assert.is(offSwipe(foo, 'left', null, 'foobar-swipe'), 0);
+
+	onSwipe(foo, 'up', handler, 0.2, false);
+	assert.true(offSwipe(foo) > 0);
+
+	off(foo, '*', null, false);
+	assert.is(EVENT_MAP.size, 0);
+});
+
+
+
 test.serial('onPostMessage & offPostMessage & emitPostMessage', assert => {
 	assert.throws(() => {
 		onPostMessage({}, '*', 'foobar', () => {});
@@ -489,6 +509,18 @@ test.serial('onPostMessage & offPostMessage & emitPostMessage', assert => {
 	assert.throws(() => {
 		emitPostMessage({}, '*', 'foobar');
 	});
+
+	assert.throws(() => {
+		onPostMessage(window, 'file:///app/index.html', 'foobar', () => {});
+	}, {message : 'Events:onPostMessage | origin "file:///app/index.html" has no origin of its own, which would match any sandboxed sender'});
+
+	assert.throws(() => {
+		onPostMessage(window, 'null', 'foobar', () => {});
+	}, {message : 'Events:onPostMessage | origin "null" has no origin of its own, which would match any sandboxed sender'});
+
+	assert.throws(() => {
+		offPostMessage(window, 'null', 'foobar');
+	}, {message : 'Events:offPostMessage | origin "null" has no origin of its own, which would match any sandboxed sender'});
 
 	let foobar2remover, boofar3Handler, foobar5Handler1, foobar5Handler2;
 

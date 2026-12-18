@@ -213,6 +213,20 @@ test.serial('transition', async (ava:ExecutionContext):Promise<void> => {
 	await clock.tickAsync(FRAMES_MS);
 	ava.is(thirdClick.status, 'fulfilled');
 
+	// a call with refused styles does not start, and leaves the running transition as it is
+	const
+		panel:HTMLElement = createCard(),
+		panelOpening:TransitionDeferred = transition(panel, {add : 'is-open'}, null, true)
+	;
+
+	ava.throws(
+		():TransitionDeferred => transition(panel, null, {width : Infinity}),
+		{message : 'CSS:applyStyles | value of "width" is no finite number'}
+	);
+	ava.is(panelOpening.status, 'pending');
+	await clock.tickAsync(500 + FRAMES_MS);
+	ava.is(panelOpening.status, 'fulfilled');
+
 	// unusable arguments
 	ava.throws(
 		// @ts-expect-error: no element

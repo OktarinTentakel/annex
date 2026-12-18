@@ -26,13 +26,20 @@
     
     <section>
         <article>
-            <pre class="prettyprint source linenums"><code>/*!
- * Module CSS
- */
+            <pre class="prettyprint source linenums"><code>/**
+ * ~CSS~
+ *
+ * Inline styles from plain objects, and the values CSS works with turned into what scripts need: numbers from
+ * lengths, urls from `url()` values, rem from pixels.
+ *
+ * @file
+ **/
+
+
 
 /**
  * @namespace CSS
- */
+ **/
 
 const MODULE_NAME = 'CSS';
 
@@ -42,14 +49,260 @@ const MODULE_NAME = 'CSS';
 
 import {
 	assert,
-	isNumber,
-	orDefault,
-	isPlainObject,
-	isElement,
 	hasValue,
+	isElement,
 	isNaN,
+	isNumber,
+	isPlainObject,
+	isSelector,
+	isString,
+	isSvg,
+	orDefault,
 } from './basic.js';
 import {maskForRegEx} from './strings.js';
+
+
+
+//###[ DATA ]###########################################################################################################
+
+const STYLE_PROPERTIES = {
+	// a nullish value removes a property together with its variants under all of these
+	vendorPrefixes : ['-webkit-', '-moz-', '-ms-', '-o-', '-khtml-'],
+	// the only prefix with an effect in the browsers annex targets, the one crossBrowser writes
+	crossBrowserPrefix : '-webkit-',
+	// properties where a bare number means something of its own (a count, a factor, a multiple), so a number is set as
+	// it is, without trying px first, even where the property also takes a length; compared without a vendor prefix
+	unitless : new Set([
+		'animation-iteration-count',
+		'aspect-ratio',
+		'border-image-outset',
+		'border-image-slice',
+		'border-image-width',
+		'column-count',
+		'fill-opacity',
+		'flex',
+		'flex-grow',
+		'flex-shrink',
+		'flood-opacity',
+		'font-size-adjust',
+		'font-weight',
+		'grid-column',
+		'grid-column-end',
+		'grid-column-start',
+		'grid-row',
+		'grid-row-end',
+		'grid-row-start',
+		'line-clamp',
+		'line-height',
+		'opacity',
+		'order',
+		'orphans',
+		'scale',
+		'shape-image-threshold',
+		'stop-opacity',
+		'stroke-miterlimit',
+		'stroke-opacity',
+		'tab-size',
+		'widows',
+		'z-index',
+		'zoom',
+	]),
+};
+
+
+
+//###[ HELPERS ]########################################################################################################
+
+/**
+ * Turns a style key into the CSS property name setProperty expects: camelCase becomes kebab-case, a leading
+ * uppercase vendor name a prefix (`WebkitTransition` and `webkitTransition` to `-webkit-transition`, `msTransform` to
+ * `-ms-transform`). Custom properties stay as they are, since their names are case-sensitive.
+ *
+ * @param {string} key - the key as given in a styles object
+ * @returns {string} the CSS property name
+ * @private
+ **/
+function toPropertyName(key){
+	if( key.startsWith('--') || !(/[A-Z]/).test(key) ) return key;
+
+	const name = key.replace(/[A-Z]/g, character => `-${character.toLowerCase()}`);
+
+	return (/^(webkit|moz|ms|o|khtml)-/).test(name) ? `-${name}` : name;
+}
+
+
+
+/**
+ * Returns the name of a CSS property without its vendor prefix.
+ *
+ * @param {string} name - the CSS property name, possibly prefixed
+ * @returns {string} the name without a prefix
+ * @private
+ **/
+function removeVendorPrefix(name){
+	const prefix = STYLE_PROPERTIES.vendorPrefixes.find(vendorPrefix => name.startsWith(vendorPrefix));
+
+	return hasValue(prefix) ? name.slice(prefix.length) : name;
+}
+
+
+
+/**
+ * Returns if crossBrowser should write a prefixed copy of a property: not for custom properties and not for names
+ * that already have a prefix.
+ *
+ * @param {string} name - the CSS property name
+ * @returns {boolean} true if a prefixed copy is to be written
+ * @private
+ **/
+function needsPrefixedCopy(name){
+	return !name.startsWith('-');
+}
+
+
+
+/**
+ * Turns a style value into the string to write. Strings stay as they are. Numbers other than 0 become px, unless
+ * the property is on the unitless list or the browser refuses the px value but accepts the bare number.
+ *
+ * @param {string} name - the CSS property name
+ * @param {string|number} value - the value to write, a number finite
+ * @returns {string} the value to pass to setProperty
+ * @private
+ **/
+function toPropertyValue(name, value){
+	if( !isNumber(value) ) return `${value}`;
+
+	const
+		bareValue = `${value}`,
+		pixelValue = `${value}px`
+	;
+
+	if( (value === 0) || STYLE_PROPERTIES.unitless.has(removeVendorPrefix(name)) ) return bareValue;
+
+	const css = globalThis.CSS;
+	if(
+		hasValue(css?.supports)
+		&amp;&amp; !css.supports(name, pixelValue)
+		&amp;&amp; css.supports(name, bareValue)
+	) return bareValue;
+
+	return pixelValue;
+}
+
+
+
+/**
+ * Prepares a value for the prefixed copy of its property: in a transition, every `transform` becomes the prefixed
+ * `transform` as well, since engines needing a prefixed transition also need a prefixed transform.
+ *
+ * @param {string} name - the unprefixed CSS property name
+ * @param {string} value - the value as written for the unprefixed property
+ * @returns {string} the value for the prefixed copy
+ * @private
+ **/
+function toPrefixedPropertyValue(name, value){
+	if( name !== 'transition' ) return value;
+
+	// "transform" as a whole word only, so prefixed transforms and properties such as "transform-origin" stay as
+	// they are; no lookbehind, which Safari reads only from 16.4 on
+	return value.replace(
+		/(^|[^\w-])transform(?![\w-])/g,
+		(match, before) => `${before}${STYLE_PROPERTIES.crossBrowserPrefix}transform`
+	);
+}
+
+
+
+/**
+ * Removes a property from an element's inline style, for an unprefixed property also every vendor-prefixed variant.
+ *
+ * @param {HTMLElement|SVGElement} element - the element to change
+ * @param {string} name - the CSS property name
+ * @private
+ **/
+function removeProperty(element, name){
+	if( needsPrefixedCopy(name) ){
+		STYLE_PROPERTIES.vendorPrefixes.forEach(vendorPrefix => {
+			element.style.removeProperty(`${vendorPrefix}${name}`);
+		});
+	}
+
+	element.style.removeProperty(name);
+}
+
+
+
+/**
+ * Decodes the escapes of a CSS string or url: a backslash and up to six hex digits (plus one optional whitespace)
+ * stand for that code point, a backslash before any other character for the character itself.
+ *
+ * @param {string} value - the escaped value
+ * @returns {string} the decoded value
+ * @private
+ **/
+function decodeCssEscapes(value){
+	return value.replace(/\\(?:([\da-f]{1,6})\s?|([^\da-f\n]))/gi, (match, hexDigits, character) => {
+		if( hasValue(character) ) return character;
+
+		const codePoint = parseInt(hexDigits, 16);
+
+		// the code points CSS replaces, since no string may hold them
+		if( (codePoint === 0) || (codePoint > 0x10FFFF) || ((codePoint >= 0xD800) &amp;&amp; (codePoint &lt;= 0xDFFF)) ){
+			return '\uFFFD';
+		}
+
+		return String.fromCodePoint(codePoint);
+	});
+}
+
+
+
+/**
+ * Finds every `url()` in a CSS value and returns the urls, decoded and with the base url substituted. A `url(` right
+ * after a letter, digit, `_` or `-` is part of another name and does not count; empty urls are left out.
+ *
+ * @param {*} urlValue - the CSS value, as passed to a public function
+ * @param {*} baseUrl - the start of urls to replace, as passed to a public function
+ * @param {*} baseUrlSubstitution - what replaces it, as passed to a public function
+ * @returns {Array&lt;string>} the urls in the order of the value
+ * @private
+ **/
+function extractCssUrls(urlValue, baseUrl, baseUrlSubstitution){
+	urlValue = orDefault(urlValue, '', 'str');
+	baseUrl = orDefault(baseUrl, null, 'str');
+	baseUrlSubstitution = orDefault(baseUrlSubstitution, null, 'str');
+
+	// double-quoted, single-quoted or unquoted, an unquoted url without quotes, parentheses or whitespace unless escaped
+	const urlFunctionRex = /url\(\s*(?:"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|((?:[^"'()\s\\]|\\.)*))\s*\)/gi;
+
+	return Array.from(urlValue.matchAll(urlFunctionRex))
+		.filter(match => (match.index === 0) || !(/[\w-]/).test(urlValue[match.index - 1]))
+		.map(match => decodeCssEscapes(match[1] ?? match[2] ?? match[3]))
+		.filter(url => url !== '')
+		.map(url => {
+			return hasValue(baseUrl, baseUrlSubstitution)
+				? url.replace(new RegExp(`^${maskForRegEx(baseUrl)}`), baseUrlSubstitution)
+				: url
+			;
+		})
+	;
+}
+
+
+
+/**
+ * Reads the font size an element is rendered with, in pixels.
+ *
+ * @param {HTMLElement|SVGElement} element - the element to measure
+ * @returns {number} the font size in px, NaN if the element has no computed style
+ * @private
+ **/
+function getFontSizePx(element){
+	const view = element.ownerDocument?.defaultView ?? globalThis;
+
+	return cssValueToNumber(view.getComputedStyle(element).getPropertyValue('font-size'));
+}
 
 
 
@@ -57,122 +310,135 @@ import {maskForRegEx} from './strings.js';
 
 /**
  * @namespace CSS:applyStyles
- */
+ **/
 
 /**
- * Applies CSS definitions to an HTMLElement by providing a plain object of property-value-pairs.
+ * Applies styles to an element's inline style, given as a plain object of properties and values.
  *
- * Properties may be written as default CSS kebab-case properties such as "margin-left" or as JS
- * camel-cased versions such as "marginLeft".
+ * Properties may be written in CSS's kebab-case (`'margin-left'`), in camelCase as in JavaScript (`marginLeft`,
+ * `WebkitUserSelect`) or as custom properties (`'--gap'`). A nullish value removes the property, together with its
+ * vendor-prefixed variants.
  *
- * Providing a real JS number without a unit will be treated as a pixel value, so defining "'line-height' : 0" will
- * actually result in a 1px line-height. To actually set a unit-less value, just set the value as a string:
- * "'line-height' : '0'".
+ * Numbers are a convenience for calculated values: most become pixels (`width : 100` is `'100px'`). Properties where
+ * a bare number means something of its own get it as it is: counts and factors such as `z-index`, `opacity`,
+ * `flex-grow` or `line-height` (`1.5` is a unitless line height, `'24px'` a fixed one), and any property whose value
+ * the browser accepts only without a unit. 0 is always written as `'0'`. Strings are written as they are.
  *
- * Generally all CSS values are usually strings (this is also the way JS handles this),
- * treating plain numbers as pixels is just a convenience feature, since pixels are most likely to be
- * calculated values, where it is bothersome and error-prone to add the "px" all the time.
+ * Values go through `setProperty`, so the browser decides what to take: a value or property it does not support is
+ * left out silently, and so is a value with `!important`. Set such styles by direct assignment instead.
  *
- * To remove a property, just set the value to a nullish value. Deleting a property also tries to remove all
- * vendor prefixed variants.
+ * With `crossBrowser`, every property is also written with the `-webkit-` prefix, before the standard one, so the
+ * standard value wins where engines treat both as one. Custom properties and names with a prefix of their own are
+ * written once; in a prefixed `transition`, every `transform` gets the prefix too.
  *
- * This function uses CSSStyleDeclaration.setProperty instead of direct style assignments. This means, that the
- * browser itself decides which value to apply, based on the support of the property. This means, the style object
- * will not be polluted with vendor stuff the browser does not support, but this also means, that all non-standard
- * properties might be refused. If you really need to set something out of spec, use direct style assignment instead.
- *
- * @param {HTMLElement} element - the element to apply the styles to, use null or undefined as value to remove a prop
- * @param {Object.&lt;string,string|number>} styles - the styles to apply, provided as a plain object,
- *   defining property-value-pairs
- * @param {boolean} [crossBrowser=false] - set this to true, to automatically generate vendor-prefixed
- *   versions of all provided properties
- * @param {boolean} [returnCssStyleDeclaration=false] - set this to true, return the CSSStyleDeclaration
- *   of the element after the style application, rather than the plain object, which may contain changes from the
- *   function execution, like vendor additions
- * @returns {Object.&lt;string,string|number>|CSSStyleDeclaration} the applied/active styles
- * @throws {Error} if element is not an HTMLElement
+ * @param {HTMLElement|SVGElement} element - the element to apply the styles to
+ * @param {Object&lt;string, (string|number|null|undefined)>} styles - the styles to apply, by property name; a nullish
+ *   value removes the property
+ * @param {?boolean} [crossBrowser=false] - true to also write a `-webkit-` prefixed copy of every property
+ * @param {?boolean} [returnCssStyleDeclaration=false] - true to return the element's style declaration instead of
+ *   the written styles
+ * @returns {Object&lt;string, string>|CSSStyleDeclaration} the written styles as a new object, by kebab-case property
+ *   name (prefixed copies included, removed properties left out), whether the browser took them or not; or, with
+ *   returnCssStyleDeclaration, the element's style declaration
+ * @throws {Error} if element is neither an HTML nor an SVG element
  * @throws {Error} if styles is not a plain object
+ * @throws {Error} if a value is a number that is not finite
  *
  * @memberof CSS:applyStyles
  * @alias applyStyles
  * @example
- * applyStyles(document.body, {backgroundColor : red, transition : 'all 200ms'}, true);
+ * applyStyles(dialog, {zIndex : 100, width : 480, 'max-height' : '80vh'});
+ * //=> {'z-index' : '100', width : '480px', 'max-height' : '80vh'}
  *
- * applyStyles(document.querySelector('main'), {'font-family' : 'serif'}, false, true);
- */
+ * applyStyles(dialog, {'user-select' : 'none'}, true);
+ * //=> {'-webkit-user-select' : 'none', 'user-select' : 'none'}
+ *
+ * applyStyles(dialog, {width : null, 'max-height' : null});
+ * //=> {}
+ *
+ * applyStyles(dialog, {opacity : 0.5}, false, true).getPropertyValue('opacity');
+ * //=> '0.5'
+ *
+ * applyStyles(dialog, {width : NaN});
+ * //=> throws Error('CSS:applyStyles | value of "width" is no finite number')
+ **/
 export function applyStyles(element, styles, crossBrowser=false, returnCssStyleDeclaration=false){
 	const __methodName__ = 'applyStyles';
 
 	crossBrowser = orDefault(crossBrowser, false, 'bool');
 	returnCssStyleDeclaration = orDefault(returnCssStyleDeclaration, false, 'bool');
 
-	assert(isElement(element), `${MODULE_NAME}:${__methodName__} | element is not an html element`);
+	assert(
+		isElement(element) || isSvg(element),
+		`${MODULE_NAME}:${__methodName__} | element is neither an HTML nor an SVG element`
+	);
 	assert(isPlainObject(styles), `${MODULE_NAME}:${__methodName__} | styles must be a plain object`);
 
-	const vendorPrefixes = ['-webkit-', '-moz-', '-ms-', '-o-', '-khtml-'];
-
-	if( crossBrowser ){
-		const standardStyles = {...styles};
-
-		Object.entries(standardStyles).forEach(([cssKey, cssValue]) => {
-			vendorPrefixes.forEach(vendorPrefix => {
-				if(cssKey === 'transition'){
-					styles[vendorPrefix+cssKey] = cssValue.replace('transform', `${vendorPrefix}transform`);
-				} else {
-					styles[vendorPrefix+cssKey] = cssValue;
-				}
-			});
-		});
-
-		// Engines treat some prefixed properties as aliases of the standard one (setting -webkit-transition sets
-		// transition), so the standard properties move behind their prefixed variants, to be applied last and win.
-		Object.entries(standardStyles).forEach(([cssKey, cssValue]) => {
-			delete styles[cssKey];
-			styles[cssKey] = cssValue;
-		});
-	}
-
-	Object.entries({...styles}).forEach(([cssKey, cssValue]) => {
-		if( isNumber(cssValue) &amp;&amp; (cssValue !== 0) ){
-			styles[cssKey] = `${cssValue}px`;
-			element.style.setProperty(cssKey, styles[cssKey]);
-		} else if( !hasValue(cssValue) ){
-			vendorPrefixes.forEach(vendorPrefix => {
-				delete styles[vendorPrefix+cssKey];
-				element.style.removeProperty(vendorPrefix+cssKey);
-			});
-			delete styles[cssKey];
-			element.style.removeProperty(cssKey);
-		} else {
-			styles[cssKey] = `${cssValue}`;
-			element.style.setProperty(cssKey, styles[cssKey]);
-		}
+	Object.entries(styles).forEach(([key, value]) => {
+		assert(
+			!isNumber(value) || Number.isFinite(value),
+			`${MODULE_NAME}:${__methodName__} | value of "${key}" is no finite number`
+		);
 	});
 
-	return returnCssStyleDeclaration ? element.style : styles;
+	const writtenStyles = {};
+
+	Object.entries(styles).forEach(([key, value]) => {
+		const name = toPropertyName(key);
+
+		if( !hasValue(value) ){
+			removeProperty(element, name);
+
+			return;
+		}
+
+		const propertyValue = toPropertyValue(name, value);
+
+		if( crossBrowser &amp;&amp; needsPrefixedCopy(name) ){
+			const
+				prefixedName = `${STYLE_PROPERTIES.crossBrowserPrefix}${name}`,
+				prefixedValue = toPrefixedPropertyValue(name, propertyValue)
+			;
+
+			element.style.setProperty(prefixedName, prefixedValue);
+			writtenStyles[prefixedName] = prefixedValue;
+		}
+
+		element.style.setProperty(name, propertyValue);
+		writtenStyles[name] = propertyValue;
+	});
+
+	return returnCssStyleDeclaration ? element.style : writtenStyles;
 }
 
 
 
 /**
  * @namespace CSS:cssValueToNumber
- */
+ **/
 
 /**
- * Converts a CSS value to a number without a unit.
+ * Reads the number at the start of a CSS value, dropping its unit, whatever it is.
  *
- * Integers will be returned as integers, float as floats.
+ * Leading whitespace is skipped; everything from the first character that does not belong to the number is ignored,
+ * so `'1.5em'` is 1.5 and `'12px 4px'` is 12. Values that do not start with a number, such as `'auto'` or
+ * `'calc(1px + 2px)'`, give NaN.
  *
- * @param {string|number} value - the CSS value to convert
- * @returns {number|NaN} true number representation of the given value or NaN if the value is not parsable
+ * @param {?(string|number)} value - the CSS value to read
+ * @returns {number} the number, NaN if the value does not start with one
  *
  * @memberof CSS:cssValueToNumber
  * @alias cssValueToNumber
  * @example
- * document.querySelector('main').style.setProperty('width', '99vh');
- * cssValueToNumber(document.querySelector('main').style.getPropertyValue('width'));
+ * cssValueToNumber('99vh');
  * //=> 99
- */
+ *
+ * cssValueToNumber('-0.5rem');
+ * //=> -0.5
+ *
+ * cssValueToNumber('auto');
+ * //=> NaN
+ **/
 export function cssValueToNumber(value){
 	return parseFloat(orDefault(value, '', 'str'));
 }
@@ -181,85 +447,96 @@ export function cssValueToNumber(value){
 
 /**
  * @namespace CSS:cssUrlValueToUrl
- */
+ **/
 
 /**
- * Converts a CSS URL value ("url('/foo/bar/baz.jpg')") to a plain URL usable in requests or src attributes.
+ * Reads the first url of a CSS value with `url()` functions, such as a background, to use it in a request or a
+ * `src` attribute.
  *
- * @param {string} urlValue - the URL-value from CSS
- * @param {?string} [baseUrl=null] - if you want to replace the base URL with something else like a relative path,
- *   define the base URL here (has no effect without baseUrlSubstitution)
- * @param {?string} [baseUrlSubstitution=null] - if you want to replace the base URL with something else
- *   like a relative path, define the substitution here (has no effect without baseUrl)
- * @returns {string|Array.&lt;string>|null} the extracted URL (or list of URLs if value contained several) with
- *   substitutions (if defined) or null if no URL values were found
+ * The url may be in double quotes, single quotes or none, with spaces around it, and with CSS escapes, which are
+ * decoded. A `url(` inside another function, such as `image-set()`, counts; one right after a letter, digit or `-`
+ * is part of another name and does not. Empty urls are skipped.
+ *
+ * To change where the url points, give the start to replace as baseUrl and its replacement as baseUrlSubstitution;
+ * the replacement only happens with both, and only where the url starts with baseUrl.
+ *
+ * @param {?string} urlValue - the CSS value to read
+ * @param {?string} [baseUrl=null] - the start of the url to replace, such as `'https://example.com'`
+ * @param {?string} [baseUrlSubstitution=null] - what replaces baseUrl, such as `''` or `'..'`
+ * @returns {?string} the first url, null if the value has none
  *
  * @memberof CSS:cssUrlValueToUrl
  * @alias cssUrlValueToUrl
+ * @see cssUrlValueToUrls
  * @example
- * cssUrlValueToUrl('url("https://foobar.com/test.jpg")', 'https://foobar.com', '..');
- * //=> '../test.jpg'
+ * cssUrlValueToUrl('url("https://example.com/images/hero.jpg") center / cover no-repeat');
+ * //=> 'https://example.com/images/hero.jpg'
  *
- * cssUrlValueToUrl(`url(/foo/bar),
- * url('https://google.de') url("test.jpg"),url(omg.svg)
- * url(http://lol.com)`);
- * //=> ['/foo/bar', 'https://google.com', 'test.jpg', 'omg.svg', 'http://lol.com']
- */
+ * cssUrlValueToUrl('url("https://example.com/images/hero.jpg")', 'https://example.com', '..');
+ * //=> '../images/hero.jpg'
+ *
+ * cssUrlValueToUrl('linear-gradient(white, black)');
+ * //=> null
+ **/
 export function cssUrlValueToUrl(urlValue, baseUrl=null, baseUrlSubstitution=null){
-	urlValue = orDefault(urlValue, '', 'str');
-	baseUrl = orDefault(baseUrl, null, 'str');
-	baseUrlSubstitution = orDefault(baseUrlSubstitution, null, 'str');
+	return extractCssUrls(urlValue, baseUrl, baseUrlSubstitution)[0] ?? null;
+}
 
-	const
-		urlValueRex = new RegExp('(?:^|\\s|,)url\\([\'"]?([^\'"\\n\\r\\t]+)[\'"]?\\)', 'gmi'),
-		matches = []
-	;
 
-	let match;
-	while( (match = urlValueRex.exec(urlValue)) !== null ){
-		match = match[1];
-		if( hasValue(baseUrl, baseUrlSubstitution) ){
-			match = match.replace(new RegExp(`^${maskForRegEx(baseUrl)}`), baseUrlSubstitution);
-		}
-		matches.push(match);
-	}
 
-	if( matches.length === 1 ){
-		return matches[0];
-	} else if( matches.length > 1 ){
-		return matches;
-	} else {
-		return null;
-	}
+/**
+ * @namespace CSS:cssUrlValueToUrls
+ **/
+
+/**
+ * Reads every url of a CSS value with `url()` functions, such as a background with several layers or an
+ * `image-set()`, in the order they appear.
+ *
+ * The urls are read as in `cssUrlValueToUrl`: quoted or not, escapes decoded, empty ones skipped, baseUrl replaced
+ * by baseUrlSubstitution where both are given.
+ *
+ * @param {?string} urlValue - the CSS value to read
+ * @param {?string} [baseUrl=null] - the start of urls to replace, such as `'https://example.com'`
+ * @param {?string} [baseUrlSubstitution=null] - what replaces baseUrl, such as `''` or `'..'`
+ * @returns {Array&lt;string>} the urls, empty if the value has none
+ *
+ * @memberof CSS:cssUrlValueToUrls
+ * @alias cssUrlValueToUrls
+ * @see cssUrlValueToUrl
+ * @example
+ * cssUrlValueToUrls('url(overlay.png), url("https://example.com/images/hero.jpg")');
+ * //=> ['overlay.png', 'https://example.com/images/hero.jpg']
+ *
+ * cssUrlValueToUrls('image-set(url(hero.jpg) 1x, url(hero@2x.jpg) 2x)');
+ * //=> ['hero.jpg', 'hero@2x.jpg']
+ *
+ * cssUrlValueToUrls('none');
+ * //=> []
+ **/
+export function cssUrlValueToUrls(urlValue, baseUrl=null, baseUrlSubstitution=null){
+	return extractCssUrls(urlValue, baseUrl, baseUrlSubstitution);
 }
 
 
 
 /**
  * @namespace CSS:remByPx
- */
+ **/
 
 /**
- * Calculates a rem value based on a given px value.
+ * Converts a pixel value to rem, for a base font size taken from the page or given directly.
  *
- * As a default, this method takes the font-size (supposedly being in px) of the html-container.
- * You can overwrite this behavior by setting initial to a number to use as a base px value or
- * to a string, which then defines a new selector for an element to get the initial font-size from.
- * You can also provide an HTMLElement directly, but keep in mind that the element's font size definition
- * has to be in pixels to make this work.
+ * By default the base is the font size the `html` element is rendered with, which is what rem refers to. Another
+ * base may be a number of pixels, a CSS value in px (`'16px'`), a selector or an element, whose rendered font size
+ * is used. Pass a fixed base where the root font size changes, for example with the viewport: the result is only
+ * right for the size in effect at the moment of the call.
  *
- * In most cases you will have to define the initial value via a constant or a selector to a container
- * with non-changing font-size, since you can never be sure which relative font-size applies atm, even on the first
- * call, after DOM ready, since responsive definitions might already be active, returning a viewport-specific
- * size.
- *
- * @param  {number|string} px - the pixel value to convert to rem
- *   (you can also provide a CSS string value, but we do not check or handle the unit)
- * @param  {number|string|HTMLElement} [initial='html'] - either a pixel value to use as a conversion base,
- *   a selector for an element to get the initial font-size from, or the element itself;
- *   keep in mind that the element's font-size definition has to be in px
- * @returns {string|null} the rem value string to use in a CSS definition or null if the value could not be calculated
- * @throws {Error} if given selector in initial does not return an element
+ * @param {number|string} px - the pixel value to convert; a CSS value is read as a number, whatever its unit
+ * @param {?(number|string|HTMLElement|SVGElement)} [initial='html'] - the base font size: a number of pixels, a CSS
+ *   value, a selector or an element
+ * @returns {?string} the value in rem, null if px is no number or the base is no positive size
+ * @throws {Error} if initial is a string that is neither a number nor a valid selector
+ * @throws {Error} if initial is a selector that finds no element
  *
  * @memberof CSS:remByPx
  * @alias remByPx
@@ -267,32 +544,42 @@ export function cssUrlValueToUrl(urlValue, baseUrl=null, baseUrlSubstitution=nul
  * remByPx(20, 16);
  * //=> '1.25rem'
  *
- * remByPx('100px', 'p.has-base-fontsize');
- */
+ * remByPx('24px', '16px');
+ * //=> '1.5rem'
+ *
+ * remByPx(10, '.missing');
+ * //=> throws Error('CSS:remByPx | selector ".missing" finds no element')
+ **/
 export function remByPx(px, initial='html'){
-	px = cssValueToNumber(px);
+	const
+		__methodName__ = 'remByPx',
+		pixels = cssValueToNumber(px)
+	;
+
 	initial = orDefault(initial, 'html');
 
-	if( isElement(initial) ){
-		initial = cssValueToNumber(initial.style.getPropertyValue('font-size'));
+	let base;
+	if( isElement(initial) || isSvg(initial) ){
+		base = getFontSizePx(initial);
 	} else {
-		const value = cssValueToNumber(initial);
-		if( isNaN(value) ){
+		base = cssValueToNumber(initial);
+
+		if( isNaN(base) ){
+			assert(
+				isString(initial) &amp;&amp; isSelector(initial),
+				`${MODULE_NAME}:${__methodName__} | initial is neither a number nor a valid selector`
+			);
+
 			const element = globalThis.document.querySelector(initial);
-			assert(hasValue(element), `${MODULE_NAME}:remByPx | selector does not return element`);
-			initial = cssValueToNumber(element.style.getPropertyValue('font-size'));
-		} else {
-			initial = value;
+			assert(hasValue(element), `${MODULE_NAME}:${__methodName__} | selector "${initial}" finds no element`);
+
+			base = getFontSizePx(element);
 		}
 	}
 
-	const remVal = px / initial;
+	const rem = pixels / base;
 
-	if( (initial !== 0) &amp;&amp; !isNaN(remVal) ){
-		return `${remVal}rem`;
-	} else {
-		return null;
-	}
+	return ((base > 0) &amp;&amp; Number.isFinite(rem)) ? `${rem}rem` : null;
 }
 </code></pre>
         </article>
@@ -304,13 +591,13 @@ export function remByPx(px, initial='html'){
 </div>
 
 <nav>
-    <h2><a href="index.html">Home</a></h2><h3>Classes</h3><ul><li class=""><a href="BreakpointObserver.html">BreakpointObserver</a></li><li class=""><a href="Deferred.html">Deferred</a></li><li class=""><a href="Observable.html">Observable</a></li><li class=""><a href="RestfulJsonClient.html">RestfulJsonClient</a></li><li class=""><a href="SaneDate.html">SaneDate</a></li><li class=""><a href="SimplePollingObserver.html">SimplePollingObserver</a></li><li class=""><a href="Urison.html">Urison</a></li><li class=""><a href="UrisonParser.html">UrisonParser</a></li><li class=""><a href="VisibilityObserver.html">VisibilityObserver</a></li><li class=""><a href="VisibilityState.html">VisibilityState</a></li></ul><h3>Namespaces</h3><ul><li class="namespace-member"><a href="Animation.html">Animation</a></li><li class="namespace"><a href="Animation_EasingFunctions.html">Animation:EasingFunctions</a></li><li class="namespace"><a href="Animation_transition.html">Animation:transition</a></li><li class="namespace-member"><a href="Arrays.html">Arrays</a></li><li class="namespace"><a href="Arrays_generateRange.html">Arrays:generateRange</a></li><li class="namespace"><a href="Arrays_removeFrom.html">Arrays:removeFrom</a></li><li class="namespace-member"><a href="Basic.html">Basic</a></li><li class="namespace"><a href="Basic_Deferred.html">Basic:Deferred</a></li><li class="namespace"><a href="Basic_Observable.html">Basic:Observable</a></li><li class="namespace"><a href="Basic_assert.html">Basic:assert</a></li><li class="namespace"><a href="Basic_attempt.html">Basic:attempt</a></li><li class="namespace"><a href="Basic_getPotentialId.html">Basic:getPotentialId</a></li><li class="namespace"><a href="Basic_getType.html">Basic:getType</a></li><li class="namespace"><a href="Basic_hasMembers.html">Basic:hasMembers</a></li><li class="namespace"><a href="Basic_hasValue.html">Basic:hasValue</a></li><li class="namespace"><a href="Basic_isA.html">Basic:isA</a></li><li class="namespace"><a href="Basic_isArray.html">Basic:isArray</a></li><li class="namespace"><a href="Basic_isBigInt.html">Basic:isBigInt</a></li><li class="namespace"><a href="Basic_isBoolean.html">Basic:isBoolean</a></li><li class="namespace"><a href="Basic_isCollection.html">Basic:isCollection</a></li><li class="namespace"><a href="Basic_isDate.html">Basic:isDate</a></li><li class="namespace"><a href="Basic_isDocument.html">Basic:isDocument</a></li><li class="namespace"><a href="Basic_isElement.html">Basic:isElement</a></li><li class="namespace"><a href="Basic_isEmpty.html">Basic:isEmpty</a></li><li class="namespace"><a href="Basic_isError.html">Basic:isError</a></li><li class="namespace"><a href="Basic_isEventTarget.html">Basic:isEventTarget</a></li><li class="namespace"><a href="Basic_isFloat.html">Basic:isFloat</a></li><li class="namespace"><a href="Basic_isFunction.html">Basic:isFunction</a></li><li class="namespace"><a href="Basic_isGenerator.html">Basic:isGenerator</a></li><li class="namespace"><a href="Basic_isInt.html">Basic:isInt</a></li><li class="namespace"><a href="Basic_isIterator.html">Basic:isIterator</a></li><li class="namespace"><a href="Basic_isMap.html">Basic:isMap</a></li><li class="namespace"><a href="Basic_isNaN.html">Basic:isNaN</a></li><li class="namespace"><a href="Basic_isNodeList.html">Basic:isNodeList</a></li><li class="namespace"><a href="Basic_isNullish.html">Basic:isNullish</a></li><li class="namespace"><a href="Basic_isNumber.html">Basic:isNumber</a></li><li class="namespace"><a href="Basic_isObject.html">Basic:isObject</a></li><li class="namespace"><a href="Basic_isPlainObject.html">Basic:isPlainObject</a></li><li class="namespace"><a href="Basic_isPotentialId.html">Basic:isPotentialId</a></li><li class="namespace"><a href="Basic_isRegExp.html">Basic:isRegExp</a></li><li class="namespace"><a href="Basic_isSafeInt.html">Basic:isSafeInt</a></li><li class="namespace"><a href="Basic_isSelector.html">Basic:isSelector</a></li><li class="namespace"><a href="Basic_isSet.html">Basic:isSet</a></li><li class="namespace"><a href="Basic_isString.html">Basic:isString</a></li><li class="namespace"><a href="Basic_isSvg.html">Basic:isSvg</a></li><li class="namespace"><a href="Basic_isSymbol.html">Basic:isSymbol</a></li><li class="namespace"><a href="Basic_isUrl.html">Basic:isUrl</a></li><li class="namespace"><a href="Basic_isUrlSearchParams.html">Basic:isUrlSearchParams</a></li><li class="namespace"><a href="Basic_isWeakMap.html">Basic:isWeakMap</a></li><li class="namespace"><a href="Basic_isWeakSet.html">Basic:isWeakSet</a></li><li class="namespace"><a href="Basic_isWindow.html">Basic:isWindow</a></li><li class="namespace"><a href="Basic_max.html">Basic:max</a></li><li class="namespace"><a href="Basic_min.html">Basic:min</a></li><li class="namespace"><a href="Basic_minMax.html">Basic:minMax</a></li><li class="namespace"><a href="Basic_orDefault.html">Basic:orDefault</a></li><li class="namespace"><a href="Basic_round.html">Basic:round</a></li><li class="namespace"><a href="Basic_size.html">Basic:size</a></li><li class="namespace-member"><a href="CSS.html">CSS</a></li><li class="namespace"><a href="CSS_applyStyles.html">CSS:applyStyles</a></li><li class="namespace"><a href="CSS_cssUrlValueToUrl.html">CSS:cssUrlValueToUrl</a></li><li class="namespace"><a href="CSS_cssValueToNumber.html">CSS:cssValueToNumber</a></li><li class="namespace"><a href="CSS_remByPx.html">CSS:remByPx</a></li><li class="namespace-member"><a href="Context.html">Context</a></li><li class="namespace"><a href="Context_contextHasHighDpi.html">Context:contextHasHighDpi</a></li><li class="namespace"><a href="Context_detectAppleDevice.html">Context:detectAppleDevice</a></li><li class="namespace"><a href="Context_detectInteractionType.html">Context:detectInteractionType</a></li><li class="namespace"><a href="Context_getBrowserLanguage.html">Context:getBrowserLanguage</a></li><li class="namespace"><a href="Context_getBrowserLocale.html">Context:getBrowserLocale</a></li><li class="namespace"><a href="Context_getBrowserScrollbarWidth.html">Context:getBrowserScrollbarWidth</a></li><li class="namespace"><a href="Context_getLocale.html">Context:getLocale</a></li><li class="namespace"><a href="Context_observeInteractionType.html">Context:observeInteractionType</a></li><li class="namespace-member"><a href="Conversion.html">Conversion</a></li><li class="namespace"><a href="Conversion_fromBaseX.html">Conversion:fromBaseX</a></li><li class="namespace"><a href="Conversion_toBaseX.html">Conversion:toBaseX</a></li><li class="namespace-member"><a href="Cookies.html">Cookies</a></li><li class="namespace"><a href="Cookies_getCookie.html">Cookies:getCookie</a></li><li class="namespace"><a href="Cookies_getCookies.html">Cookies:getCookies</a></li><li class="namespace"><a href="Cookies_removeCookie.html">Cookies:removeCookie</a></li><li class="namespace"><a href="Cookies_setCookie.html">Cookies:setCookie</a></li><li class="namespace-member"><a href="Dates.html">Dates</a></li><li class="namespace"><a href="Dates_SaneDate.html">Dates:SaneDate</a></li><li class="namespace"><a href="Dates_format.html">Dates:format</a></li><li class="namespace-member"><a href="Elements.html">Elements</a></li><li class="namespace"><a href="Elements_createNode.html">Elements:createNode</a></li><li class="namespace"><a href="Elements_defineNode.html">Elements:defineNode</a></li><li class="namespace"><a href="Elements_find.html">Elements:find</a></li><li class="namespace"><a href="Elements_findOne.html">Elements:findOne</a></li><li class="namespace"><a href="Elements_findTextNodes.html">Elements:findTextNodes</a></li><li class="namespace"><a href="Elements_getData.html">Elements:getData</a></li><li class="namespace"><a href="Elements_getTextContent.html">Elements:getTextContent</a></li><li class="namespace"><a href="Elements_insertNode.html">Elements:insertNode</a></li><li class="namespace"><a href="Elements_isInDom.html">Elements:isInDom</a></li><li class="namespace"><a href="Elements_measureHiddenDimensions.html">Elements:measureHiddenDimensions</a></li><li class="namespace"><a href="Elements_prime.html">Elements:prime</a></li><li class="namespace"><a href="Elements_removeData.html">Elements:removeData</a></li><li class="namespace"><a href="Elements_replaceNode.html">Elements:replaceNode</a></li><li class="namespace"><a href="Elements_setData.html">Elements:setData</a></li><li class="namespace-member"><a href="Events.html">Events</a></li><li class="namespace"><a href="Events_emit.html">Events:emit</a></li><li class="namespace"><a href="Events_emitPostMessage.html">Events:emitPostMessage</a></li><li class="namespace"><a href="Events_fire.html">Events:fire</a></li><li class="namespace"><a href="Events_off.html">Events:off</a></li><li class="namespace"><a href="Events_offDetachedElements.html">Events:offDetachedElements</a></li><li class="namespace"><a href="Events_offPostMessage.html">Events:offPostMessage</a></li><li class="namespace"><a href="Events_offSwipe.html">Events:offSwipe</a></li><li class="namespace"><a href="Events_on.html">Events:on</a></li><li class="namespace"><a href="Events_onDomReady.html">Events:onDomReady</a></li><li class="namespace"><a href="Events_onPostMessage.html">Events:onPostMessage</a></li><li class="namespace"><a href="Events_onSwipe.html">Events:onSwipe</a></li><li class="namespace"><a href="Events_once.html">Events:once</a></li><li class="namespace"><a href="Events_pause.html">Events:pause</a></li><li class="namespace"><a href="Events_resume.html">Events:resume</a></li><li class="namespace-member"><a href="Fonts.html">Fonts</a></li><li class="namespace"><a href="Fonts_waitForWebfonts.html">Fonts:waitForWebfonts</a></li><li class="namespace-member"><a href="Forms.html">Forms</a></li><li class="namespace"><a href="Forms_formDataToObject.html">Forms:formDataToObject</a></li><li class="namespace"><a href="Forms_objectToFormData.html">Forms:objectToFormData</a></li><li class="namespace-member"><a href="Functions.html">Functions</a></li><li class="namespace"><a href="Functions_debounce.html">Functions:debounce</a></li><li class="namespace"><a href="Functions_defer.html">Functions:defer</a></li><li class="namespace"><a href="Functions_kwargs.html">Functions:kwargs</a></li><li class="namespace"><a href="Functions_throttle.html">Functions:throttle</a></li><li class="namespace-member"><a href="Images.html">Images</a></li><li class="namespace"><a href="Images_loaded.html">Images:loaded</a></li><li class="namespace"><a href="Images_preload.html">Images:preload</a></li><li class="namespace-member"><a href="Interaction.html">Interaction</a></li><li class="namespace"><a href="Interaction_createSelection.html">Interaction:createSelection</a></li><li class="namespace"><a href="Interaction_disableSelection.html">Interaction:disableSelection</a></li><li class="namespace"><a href="Interaction_enableSelection.html">Interaction:enableSelection</a></li><li class="namespace"><a href="Interaction_obfuscatePrivateMailToLink.html">Interaction:obfuscatePrivateMailToLink</a></li><li class="namespace"><a href="Interaction_obfuscatePrivateTelLink.html">Interaction:obfuscatePrivateTelLink</a></li><li class="namespace"><a href="Interaction_removeSelections.html">Interaction:removeSelections</a></li><li class="namespace"><a href="Interaction_setTappedState.html">Interaction:setTappedState</a></li><li class="namespace"><a href="Interaction_setupAutoTappedStates.html">Interaction:setupAutoTappedStates</a></li><li class="namespace-member"><a href="Logging.html">Logging</a></li><li class="namespace"><a href="Logging_err.html">Logging:err</a></li><li class="namespace"><a href="Logging_log.html">Logging:log</a></li><li class="namespace"><a href="Logging_warn.html">Logging:warn</a></li><li class="namespace"><a href="Logging_xlog.html">Logging:xlog</a></li><li class="namespace-member"><a href="Navigation.html">Navigation</a></li><li class="namespace"><a href="Navigation_changeCurrentUrl.html">Navigation:changeCurrentUrl</a></li><li class="namespace"><a href="Navigation_offHistoryChange.html">Navigation:offHistoryChange</a></li><li class="namespace"><a href="Navigation_onHistoryChange.html">Navigation:onHistoryChange</a></li><li class="namespace"><a href="Navigation_openTab.html">Navigation:openTab</a></li><li class="namespace"><a href="Navigation_openWindow.html">Navigation:openWindow</a></li><li class="namespace"><a href="Navigation_redirect.html">Navigation:redirect</a></li><li class="namespace"><a href="Navigation_reload.html">Navigation:reload</a></li><li class="namespace-member"><a href="Objects.html">Objects</a></li><li class="namespace"><a href="Objects_clone.html">Objects:clone</a></li><li class="namespace"><a href="Objects_merge.html">Objects:merge</a></li><li class="namespace-member"><a href="Polling.html">Polling</a></li><li class="namespace"><a href="Polling_poll.html">Polling:poll</a></li><li class="namespace"><a href="Polling_unpoll.html">Polling:unpoll</a></li><li class="namespace-member"><a href="Polyfills.html">Polyfills</a></li><li class="namespace"><a href="Polyfills_polyfillArrayAt.html">Polyfills:polyfillArrayAt</a></li><li class="namespace"><a href="Polyfills_polyfillCustomEvent.html">Polyfills:polyfillCustomEvent</a></li><li class="namespace"><a href="Polyfills_polyfillElementMatches.html">Polyfills:polyfillElementMatches</a></li><li class="namespace"><a href="Polyfills_polyfillFetch.html">Polyfills:polyfillFetch</a></li><li class="namespace-member"><a href="Random.html">Random</a></li><li class="namespace"><a href="Random_randomNumber.html">Random:randomNumber</a></li><li class="namespace"><a href="Random_randomUserCode.html">Random:randomUserCode</a></li><li class="namespace"><a href="Random_randomUuid.html">Random:randomUuid</a></li><li class="namespace-member"><a href="Requests.html">Requests</a></li><li class="namespace"><a href="Requests_RestfulJsonClient.html">Requests:RestfulJsonClient</a></li><li class="namespace"><a href="Requests_createCssRequest.html">Requests:createCssRequest</a></li><li class="namespace"><a href="Requests_createFetchRequest.html">Requests:createFetchRequest</a></li><li class="namespace"><a href="Requests_createHtmlRequest.html">Requests:createHtmlRequest</a></li><li class="namespace"><a href="Requests_createJsRequest.html">Requests:createJsRequest</a></li><li class="namespace"><a href="Requests_createJsonRequest.html">Requests:createJsonRequest</a></li><li class="namespace"><a href="Requests_visitUrl.html">Requests:visitUrl</a></li><li class="namespace-member"><a href="Strings.html">Strings</a></li><li class="namespace"><a href="Strings_concat.html">Strings:concat</a></li><li class="namespace"><a href="Strings_format.html">Strings:format</a></li><li class="namespace"><a href="Strings_maskForHtml.html">Strings:maskForHtml</a></li><li class="namespace"><a href="Strings_maskForRegEx.html">Strings:maskForRegEx</a></li><li class="namespace"><a href="Strings_maskForSelector.html">Strings:maskForSelector</a></li><li class="namespace"><a href="Strings_pad.html">Strings:pad</a></li><li class="namespace"><a href="Strings_replace.html">Strings:replace</a></li><li class="namespace"><a href="Strings_slugify.html">Strings:slugify</a></li><li class="namespace"><a href="Strings_trim.html">Strings:trim</a></li><li class="namespace"><a href="Strings_truncate.html">Strings:truncate</a></li><li class="namespace"><a href="Strings_unmaskFromHtml.html">Strings:unmaskFromHtml</a></li><li class="namespace-member"><a href="Timers.html">Timers</a></li><li class="namespace"><a href="Timers_cancelAnimationFrame.html">Timers:cancelAnimationFrame</a></li><li class="namespace"><a href="Timers_countermand.html">Timers:countermand</a></li><li class="namespace"><a href="Timers_loop.html">Timers:loop</a></li><li class="namespace"><a href="Timers_ploop.html">Timers:ploop</a></li><li class="namespace"><a href="Timers_pschedule.html">Timers:pschedule</a></li><li class="namespace"><a href="Timers_requestAnimationFrame.html">Timers:requestAnimationFrame</a></li><li class="namespace"><a href="Timers_reschedule.html">Timers:reschedule</a></li><li class="namespace"><a href="Timers_schedule.html">Timers:schedule</a></li><li class="namespace"><a href="Timers_waitForRepaint.html">Timers:waitForRepaint</a></li><li class="namespace-member"><a href="Units.html">Units</a></li><li class="namespace"><a href="Units_asCurrency.html">Units:asCurrency</a></li><li class="namespace"><a href="Units_asDecimal.html">Units:asDecimal</a></li><li class="namespace"><a href="Units_asFileSize.html">Units:asFileSize</a></li><li class="namespace-member"><a href="Urls.html">Urls</a></li><li class="namespace"><a href="Urls_Urison.html">Urls:Urison</a></li><li class="namespace"><a href="Urls_addCacheBuster.html">Urls:addCacheBuster</a></li><li class="namespace"><a href="Urls_addNextParameter.html">Urls:addNextParameter</a></li><li class="namespace"><a href="Urls_evaluateBaseDomain.html">Urls:evaluateBaseDomain</a></li><li class="namespace"><a href="Urls_urlAnchor.html">Urls:urlAnchor</a></li><li class="namespace"><a href="Urls_urlHref.html">Urls:urlHref</a></li><li class="namespace"><a href="Urls_urlParameter.html">Urls:urlParameter</a></li><li class="namespace"><a href="Urls_urlParameters.html">Urls:urlParameters</a></li><li class="namespace-member"><a href="Viewport.html">Viewport</a></li><li class="namespace"><a href="Viewport_BreakpointObserver.html">Viewport:BreakpointObserver</a></li><li class="namespace"><a href="Viewport_VisibilityObserver.html">Viewport:VisibilityObserver</a></li><li class="namespace"><a href="Viewport_isInViewport.html">Viewport:isInViewport</a></li><li class="namespace"><a href="Viewport_scrollTo.html">Viewport:scrollTo</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Classes</h3><ul><li class=""><a href="BreakpointObserver.html">BreakpointObserver</a></li><li class=""><a href="Deferred.html">Deferred</a></li><li class=""><a href="Observable.html">Observable</a></li><li class=""><a href="RestfulJsonClient.html">RestfulJsonClient</a></li><li class=""><a href="SaneDate.html">SaneDate</a></li><li class=""><a href="SimplePollingObserver.html">SimplePollingObserver</a></li><li class=""><a href="Urison.html">Urison</a></li><li class=""><a href="UrisonParser.html">UrisonParser</a></li><li class=""><a href="VisibilityObserver.html">VisibilityObserver</a></li><li class=""><a href="VisibilityState.html">VisibilityState</a></li></ul><h3>Namespaces</h3><ul><li class="namespace-member"><a href="Animation.html">Animation</a></li><li class="namespace"><a href="Animation_EasingFunctions.html">Animation:EasingFunctions</a></li><li class="namespace"><a href="Animation_transition.html">Animation:transition</a></li><li class="namespace-member"><a href="Arrays.html">Arrays</a></li><li class="namespace"><a href="Arrays_generateRange.html">Arrays:generateRange</a></li><li class="namespace"><a href="Arrays_removeFrom.html">Arrays:removeFrom</a></li><li class="namespace-member"><a href="Basic.html">Basic</a></li><li class="namespace"><a href="Basic_Deferred.html">Basic:Deferred</a></li><li class="namespace"><a href="Basic_Observable.html">Basic:Observable</a></li><li class="namespace"><a href="Basic_assert.html">Basic:assert</a></li><li class="namespace"><a href="Basic_attempt.html">Basic:attempt</a></li><li class="namespace"><a href="Basic_getPotentialId.html">Basic:getPotentialId</a></li><li class="namespace"><a href="Basic_getType.html">Basic:getType</a></li><li class="namespace"><a href="Basic_hasMembers.html">Basic:hasMembers</a></li><li class="namespace"><a href="Basic_hasValue.html">Basic:hasValue</a></li><li class="namespace"><a href="Basic_isA.html">Basic:isA</a></li><li class="namespace"><a href="Basic_isArray.html">Basic:isArray</a></li><li class="namespace"><a href="Basic_isBigInt.html">Basic:isBigInt</a></li><li class="namespace"><a href="Basic_isBoolean.html">Basic:isBoolean</a></li><li class="namespace"><a href="Basic_isCollection.html">Basic:isCollection</a></li><li class="namespace"><a href="Basic_isDate.html">Basic:isDate</a></li><li class="namespace"><a href="Basic_isDocument.html">Basic:isDocument</a></li><li class="namespace"><a href="Basic_isElement.html">Basic:isElement</a></li><li class="namespace"><a href="Basic_isEmpty.html">Basic:isEmpty</a></li><li class="namespace"><a href="Basic_isError.html">Basic:isError</a></li><li class="namespace"><a href="Basic_isEventTarget.html">Basic:isEventTarget</a></li><li class="namespace"><a href="Basic_isFloat.html">Basic:isFloat</a></li><li class="namespace"><a href="Basic_isFunction.html">Basic:isFunction</a></li><li class="namespace"><a href="Basic_isGenerator.html">Basic:isGenerator</a></li><li class="namespace"><a href="Basic_isInt.html">Basic:isInt</a></li><li class="namespace"><a href="Basic_isIterator.html">Basic:isIterator</a></li><li class="namespace"><a href="Basic_isMap.html">Basic:isMap</a></li><li class="namespace"><a href="Basic_isNaN.html">Basic:isNaN</a></li><li class="namespace"><a href="Basic_isNodeList.html">Basic:isNodeList</a></li><li class="namespace"><a href="Basic_isNullish.html">Basic:isNullish</a></li><li class="namespace"><a href="Basic_isNumber.html">Basic:isNumber</a></li><li class="namespace"><a href="Basic_isObject.html">Basic:isObject</a></li><li class="namespace"><a href="Basic_isPlainObject.html">Basic:isPlainObject</a></li><li class="namespace"><a href="Basic_isPotentialId.html">Basic:isPotentialId</a></li><li class="namespace"><a href="Basic_isRegExp.html">Basic:isRegExp</a></li><li class="namespace"><a href="Basic_isSafeInt.html">Basic:isSafeInt</a></li><li class="namespace"><a href="Basic_isSelector.html">Basic:isSelector</a></li><li class="namespace"><a href="Basic_isSet.html">Basic:isSet</a></li><li class="namespace"><a href="Basic_isString.html">Basic:isString</a></li><li class="namespace"><a href="Basic_isSvg.html">Basic:isSvg</a></li><li class="namespace"><a href="Basic_isSymbol.html">Basic:isSymbol</a></li><li class="namespace"><a href="Basic_isUrl.html">Basic:isUrl</a></li><li class="namespace"><a href="Basic_isUrlSearchParams.html">Basic:isUrlSearchParams</a></li><li class="namespace"><a href="Basic_isWeakMap.html">Basic:isWeakMap</a></li><li class="namespace"><a href="Basic_isWeakSet.html">Basic:isWeakSet</a></li><li class="namespace"><a href="Basic_isWindow.html">Basic:isWindow</a></li><li class="namespace"><a href="Basic_max.html">Basic:max</a></li><li class="namespace"><a href="Basic_min.html">Basic:min</a></li><li class="namespace"><a href="Basic_minMax.html">Basic:minMax</a></li><li class="namespace"><a href="Basic_orDefault.html">Basic:orDefault</a></li><li class="namespace"><a href="Basic_round.html">Basic:round</a></li><li class="namespace"><a href="Basic_size.html">Basic:size</a></li><li class="namespace-member"><a href="CSS.html">CSS</a></li><li class="namespace"><a href="CSS_applyStyles.html">CSS:applyStyles</a></li><li class="namespace"><a href="CSS_cssUrlValueToUrl.html">CSS:cssUrlValueToUrl</a></li><li class="namespace"><a href="CSS_cssUrlValueToUrls.html">CSS:cssUrlValueToUrls</a></li><li class="namespace"><a href="CSS_cssValueToNumber.html">CSS:cssValueToNumber</a></li><li class="namespace"><a href="CSS_remByPx.html">CSS:remByPx</a></li><li class="namespace-member"><a href="Context.html">Context</a></li><li class="namespace"><a href="Context_contextHasHighDpi.html">Context:contextHasHighDpi</a></li><li class="namespace"><a href="Context_detectAppleDevice.html">Context:detectAppleDevice</a></li><li class="namespace"><a href="Context_detectInteractionType.html">Context:detectInteractionType</a></li><li class="namespace"><a href="Context_getBrowserLanguage.html">Context:getBrowserLanguage</a></li><li class="namespace"><a href="Context_getBrowserLocale.html">Context:getBrowserLocale</a></li><li class="namespace"><a href="Context_getBrowserScrollbarWidth.html">Context:getBrowserScrollbarWidth</a></li><li class="namespace"><a href="Context_getLocale.html">Context:getLocale</a></li><li class="namespace"><a href="Context_observeInteractionType.html">Context:observeInteractionType</a></li><li class="namespace-member"><a href="Conversion.html">Conversion</a></li><li class="namespace"><a href="Conversion_fromBaseX.html">Conversion:fromBaseX</a></li><li class="namespace"><a href="Conversion_toBaseX.html">Conversion:toBaseX</a></li><li class="namespace-member"><a href="Cookies.html">Cookies</a></li><li class="namespace"><a href="Cookies_getCookie.html">Cookies:getCookie</a></li><li class="namespace"><a href="Cookies_getCookies.html">Cookies:getCookies</a></li><li class="namespace"><a href="Cookies_removeCookie.html">Cookies:removeCookie</a></li><li class="namespace"><a href="Cookies_setCookie.html">Cookies:setCookie</a></li><li class="namespace-member"><a href="Dates.html">Dates</a></li><li class="namespace"><a href="Dates_SaneDate.html">Dates:SaneDate</a></li><li class="namespace"><a href="Dates_format.html">Dates:format</a></li><li class="namespace-member"><a href="Elements.html">Elements</a></li><li class="namespace"><a href="Elements_createNode.html">Elements:createNode</a></li><li class="namespace"><a href="Elements_defineNode.html">Elements:defineNode</a></li><li class="namespace"><a href="Elements_find.html">Elements:find</a></li><li class="namespace"><a href="Elements_findOne.html">Elements:findOne</a></li><li class="namespace"><a href="Elements_findTextNodes.html">Elements:findTextNodes</a></li><li class="namespace"><a href="Elements_getData.html">Elements:getData</a></li><li class="namespace"><a href="Elements_getTextContent.html">Elements:getTextContent</a></li><li class="namespace"><a href="Elements_insertNode.html">Elements:insertNode</a></li><li class="namespace"><a href="Elements_isInDom.html">Elements:isInDom</a></li><li class="namespace"><a href="Elements_measureHiddenDimensions.html">Elements:measureHiddenDimensions</a></li><li class="namespace"><a href="Elements_prime.html">Elements:prime</a></li><li class="namespace"><a href="Elements_removeData.html">Elements:removeData</a></li><li class="namespace"><a href="Elements_replaceNode.html">Elements:replaceNode</a></li><li class="namespace"><a href="Elements_setData.html">Elements:setData</a></li><li class="namespace-member"><a href="Events.html">Events</a></li><li class="namespace"><a href="Events_emit.html">Events:emit</a></li><li class="namespace"><a href="Events_emitPostMessage.html">Events:emitPostMessage</a></li><li class="namespace"><a href="Events_fire.html">Events:fire</a></li><li class="namespace"><a href="Events_off.html">Events:off</a></li><li class="namespace"><a href="Events_offDetachedElements.html">Events:offDetachedElements</a></li><li class="namespace"><a href="Events_offPostMessage.html">Events:offPostMessage</a></li><li class="namespace"><a href="Events_offSwipe.html">Events:offSwipe</a></li><li class="namespace"><a href="Events_on.html">Events:on</a></li><li class="namespace"><a href="Events_onDomReady.html">Events:onDomReady</a></li><li class="namespace"><a href="Events_onPostMessage.html">Events:onPostMessage</a></li><li class="namespace"><a href="Events_onSwipe.html">Events:onSwipe</a></li><li class="namespace"><a href="Events_once.html">Events:once</a></li><li class="namespace"><a href="Events_pause.html">Events:pause</a></li><li class="namespace"><a href="Events_resume.html">Events:resume</a></li><li class="namespace-member"><a href="Fonts.html">Fonts</a></li><li class="namespace"><a href="Fonts_waitForWebfonts.html">Fonts:waitForWebfonts</a></li><li class="namespace-member"><a href="Forms.html">Forms</a></li><li class="namespace"><a href="Forms_formDataToObject.html">Forms:formDataToObject</a></li><li class="namespace"><a href="Forms_objectToFormData.html">Forms:objectToFormData</a></li><li class="namespace-member"><a href="Functions.html">Functions</a></li><li class="namespace"><a href="Functions_debounce.html">Functions:debounce</a></li><li class="namespace"><a href="Functions_defer.html">Functions:defer</a></li><li class="namespace"><a href="Functions_kwargs.html">Functions:kwargs</a></li><li class="namespace"><a href="Functions_throttle.html">Functions:throttle</a></li><li class="namespace-member"><a href="Images.html">Images</a></li><li class="namespace"><a href="Images_loaded.html">Images:loaded</a></li><li class="namespace"><a href="Images_preload.html">Images:preload</a></li><li class="namespace-member"><a href="Interaction.html">Interaction</a></li><li class="namespace"><a href="Interaction_createSelection.html">Interaction:createSelection</a></li><li class="namespace"><a href="Interaction_disableSelection.html">Interaction:disableSelection</a></li><li class="namespace"><a href="Interaction_enableSelection.html">Interaction:enableSelection</a></li><li class="namespace"><a href="Interaction_obfuscatePrivateMailToLink.html">Interaction:obfuscatePrivateMailToLink</a></li><li class="namespace"><a href="Interaction_obfuscatePrivateTelLink.html">Interaction:obfuscatePrivateTelLink</a></li><li class="namespace"><a href="Interaction_removeSelections.html">Interaction:removeSelections</a></li><li class="namespace"><a href="Interaction_setTappedState.html">Interaction:setTappedState</a></li><li class="namespace"><a href="Interaction_setupAutoTappedStates.html">Interaction:setupAutoTappedStates</a></li><li class="namespace-member"><a href="Logging.html">Logging</a></li><li class="namespace"><a href="Logging_err.html">Logging:err</a></li><li class="namespace"><a href="Logging_log.html">Logging:log</a></li><li class="namespace"><a href="Logging_warn.html">Logging:warn</a></li><li class="namespace"><a href="Logging_xlog.html">Logging:xlog</a></li><li class="namespace-member"><a href="Navigation.html">Navigation</a></li><li class="namespace"><a href="Navigation_changeCurrentUrl.html">Navigation:changeCurrentUrl</a></li><li class="namespace"><a href="Navigation_offHistoryChange.html">Navigation:offHistoryChange</a></li><li class="namespace"><a href="Navigation_onHistoryChange.html">Navigation:onHistoryChange</a></li><li class="namespace"><a href="Navigation_openTab.html">Navigation:openTab</a></li><li class="namespace"><a href="Navigation_openWindow.html">Navigation:openWindow</a></li><li class="namespace"><a href="Navigation_redirect.html">Navigation:redirect</a></li><li class="namespace"><a href="Navigation_reload.html">Navigation:reload</a></li><li class="namespace-member"><a href="Objects.html">Objects</a></li><li class="namespace"><a href="Objects_clone.html">Objects:clone</a></li><li class="namespace"><a href="Objects_merge.html">Objects:merge</a></li><li class="namespace-member"><a href="Polling.html">Polling</a></li><li class="namespace"><a href="Polling_poll.html">Polling:poll</a></li><li class="namespace"><a href="Polling_unpoll.html">Polling:unpoll</a></li><li class="namespace-member"><a href="Polyfills.html">Polyfills</a></li><li class="namespace"><a href="Polyfills_polyfillArrayAt.html">Polyfills:polyfillArrayAt</a></li><li class="namespace"><a href="Polyfills_polyfillCustomEvent.html">Polyfills:polyfillCustomEvent</a></li><li class="namespace"><a href="Polyfills_polyfillElementMatches.html">Polyfills:polyfillElementMatches</a></li><li class="namespace"><a href="Polyfills_polyfillFetch.html">Polyfills:polyfillFetch</a></li><li class="namespace-member"><a href="Random.html">Random</a></li><li class="namespace"><a href="Random_randomNumber.html">Random:randomNumber</a></li><li class="namespace"><a href="Random_randomUserCode.html">Random:randomUserCode</a></li><li class="namespace"><a href="Random_randomUuid.html">Random:randomUuid</a></li><li class="namespace-member"><a href="Requests.html">Requests</a></li><li class="namespace"><a href="Requests_RestfulJsonClient.html">Requests:RestfulJsonClient</a></li><li class="namespace"><a href="Requests_createCssRequest.html">Requests:createCssRequest</a></li><li class="namespace"><a href="Requests_createFetchRequest.html">Requests:createFetchRequest</a></li><li class="namespace"><a href="Requests_createHtmlRequest.html">Requests:createHtmlRequest</a></li><li class="namespace"><a href="Requests_createJsRequest.html">Requests:createJsRequest</a></li><li class="namespace"><a href="Requests_createJsonRequest.html">Requests:createJsonRequest</a></li><li class="namespace"><a href="Requests_visitUrl.html">Requests:visitUrl</a></li><li class="namespace-member"><a href="Strings.html">Strings</a></li><li class="namespace"><a href="Strings_concat.html">Strings:concat</a></li><li class="namespace"><a href="Strings_format.html">Strings:format</a></li><li class="namespace"><a href="Strings_maskForHtml.html">Strings:maskForHtml</a></li><li class="namespace"><a href="Strings_maskForRegEx.html">Strings:maskForRegEx</a></li><li class="namespace"><a href="Strings_maskForSelector.html">Strings:maskForSelector</a></li><li class="namespace"><a href="Strings_pad.html">Strings:pad</a></li><li class="namespace"><a href="Strings_replace.html">Strings:replace</a></li><li class="namespace"><a href="Strings_slugify.html">Strings:slugify</a></li><li class="namespace"><a href="Strings_trim.html">Strings:trim</a></li><li class="namespace"><a href="Strings_truncate.html">Strings:truncate</a></li><li class="namespace"><a href="Strings_unmaskFromHtml.html">Strings:unmaskFromHtml</a></li><li class="namespace-member"><a href="Timers.html">Timers</a></li><li class="namespace"><a href="Timers_cancelAnimationFrame.html">Timers:cancelAnimationFrame</a></li><li class="namespace"><a href="Timers_countermand.html">Timers:countermand</a></li><li class="namespace"><a href="Timers_loop.html">Timers:loop</a></li><li class="namespace"><a href="Timers_ploop.html">Timers:ploop</a></li><li class="namespace"><a href="Timers_pschedule.html">Timers:pschedule</a></li><li class="namespace"><a href="Timers_requestAnimationFrame.html">Timers:requestAnimationFrame</a></li><li class="namespace"><a href="Timers_reschedule.html">Timers:reschedule</a></li><li class="namespace"><a href="Timers_schedule.html">Timers:schedule</a></li><li class="namespace"><a href="Timers_waitForRepaint.html">Timers:waitForRepaint</a></li><li class="namespace-member"><a href="Units.html">Units</a></li><li class="namespace"><a href="Units_asCurrency.html">Units:asCurrency</a></li><li class="namespace"><a href="Units_asDecimal.html">Units:asDecimal</a></li><li class="namespace"><a href="Units_asFileSize.html">Units:asFileSize</a></li><li class="namespace-member"><a href="Urls.html">Urls</a></li><li class="namespace"><a href="Urls_Urison.html">Urls:Urison</a></li><li class="namespace"><a href="Urls_addCacheBuster.html">Urls:addCacheBuster</a></li><li class="namespace"><a href="Urls_addNextParameter.html">Urls:addNextParameter</a></li><li class="namespace"><a href="Urls_evaluateBaseDomain.html">Urls:evaluateBaseDomain</a></li><li class="namespace"><a href="Urls_urlAnchor.html">Urls:urlAnchor</a></li><li class="namespace"><a href="Urls_urlHref.html">Urls:urlHref</a></li><li class="namespace"><a href="Urls_urlParameter.html">Urls:urlParameter</a></li><li class="namespace"><a href="Urls_urlParameters.html">Urls:urlParameters</a></li><li class="namespace-member"><a href="Viewport.html">Viewport</a></li><li class="namespace"><a href="Viewport_BreakpointObserver.html">Viewport:BreakpointObserver</a></li><li class="namespace"><a href="Viewport_VisibilityObserver.html">Viewport:VisibilityObserver</a></li><li class="namespace"><a href="Viewport_isInViewport.html">Viewport:isInViewport</a></li><li class="namespace"><a href="Viewport_scrollTo.html">Viewport:scrollTo</a></li></ul>
 </nav>
 
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 17 2026 15:21:13 GMT+0000 (Coordinated Universal Time)
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Dec 18 2026 10:38:37 GMT+0000 (Coordinated Universal Time)
 </footer>
 
 <script> prettyPrint(); </script>

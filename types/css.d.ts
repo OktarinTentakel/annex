@@ -1,121 +1,171 @@
 // generated from source/css.js by `make build`, edit the doc blocks there, never this file
-/*!
- * Module CSS
- */
+/**
+ * ~CSS~
+ *
+ * Inline styles from plain objects, and the values CSS works with turned into what scripts need: numbers from
+ * lengths, urls from `url()` values, rem from pixels.
+ *
+ * @file
+ **/
 /**
  * @namespace CSS:applyStyles
- */
+ **/
 /**
- * Applies CSS definitions to an HTMLElement by providing a plain object of property-value-pairs.
+ * Applies styles to an element's inline style, given as a plain object of properties and values.
  *
- * Properties may be written as default CSS kebab-case properties such as "margin-left" or as JS
- * camel-cased versions such as "marginLeft".
+ * Properties may be written in CSS's kebab-case (`'margin-left'`), in camelCase as in JavaScript (`marginLeft`,
+ * `WebkitUserSelect`) or as custom properties (`'--gap'`). A nullish value removes the property, together with its
+ * vendor-prefixed variants.
  *
- * Providing a real JS number without a unit will be treated as a pixel value, so defining "'line-height' : 0" will
- * actually result in a 1px line-height. To actually set a unit-less value, just set the value as a string:
- * "'line-height' : '0'".
+ * Numbers are a convenience for calculated values: most become pixels (`width : 100` is `'100px'`). Properties where
+ * a bare number means something of its own get it as it is: counts and factors such as `z-index`, `opacity`,
+ * `flex-grow` or `line-height` (`1.5` is a unitless line height, `'24px'` a fixed one), and any property whose value
+ * the browser accepts only without a unit. 0 is always written as `'0'`. Strings are written as they are.
  *
- * Generally all CSS values are usually strings (this is also the way JS handles this),
- * treating plain numbers as pixels is just a convenience feature, since pixels are most likely to be
- * calculated values, where it is bothersome and error-prone to add the "px" all the time.
+ * Values go through `setProperty`, so the browser decides what to take: a value or property it does not support is
+ * left out silently, and so is a value with `!important`. Set such styles by direct assignment instead.
  *
- * To remove a property, just set the value to a nullish value. Deleting a property also tries to remove all
- * vendor prefixed variants.
+ * With `crossBrowser`, every property is also written with the `-webkit-` prefix, before the standard one, so the
+ * standard value wins where engines treat both as one. Custom properties and names with a prefix of their own are
+ * written once; in a prefixed `transition`, every `transform` gets the prefix too.
  *
- * This function uses CSSStyleDeclaration.setProperty instead of direct style assignments. This means, that the
- * browser itself decides which value to apply, based on the support of the property. This means, the style object
- * will not be polluted with vendor stuff the browser does not support, but this also means, that all non-standard
- * properties might be refused. If you really need to set something out of spec, use direct style assignment instead.
- *
- * @param {HTMLElement} element - the element to apply the styles to, use null or undefined as value to remove a prop
- * @param {Object.<string,string|number>} styles - the styles to apply, provided as a plain object,
- *   defining property-value-pairs
- * @param {boolean} [crossBrowser=false] - set this to true, to automatically generate vendor-prefixed
- *   versions of all provided properties
- * @param {boolean} [returnCssStyleDeclaration=false] - set this to true, return the CSSStyleDeclaration
- *   of the element after the style application, rather than the plain object, which may contain changes from the
- *   function execution, like vendor additions
- * @returns {Object.<string,string|number>|CSSStyleDeclaration} the applied/active styles
- * @throws {Error} if element is not an HTMLElement
+ * @param {HTMLElement|SVGElement} element - the element to apply the styles to
+ * @param {Object<string, (string|number|null|undefined)>} styles - the styles to apply, by property name; a nullish
+ *   value removes the property
+ * @param {?boolean} [crossBrowser=false] - true to also write a `-webkit-` prefixed copy of every property
+ * @param {?boolean} [returnCssStyleDeclaration=false] - true to return the element's style declaration instead of
+ *   the written styles
+ * @returns {Object<string, string>|CSSStyleDeclaration} the written styles as a new object, by kebab-case property
+ *   name (prefixed copies included, removed properties left out), whether the browser took them or not; or, with
+ *   returnCssStyleDeclaration, the element's style declaration
+ * @throws {Error} if element is neither an HTML nor an SVG element
  * @throws {Error} if styles is not a plain object
+ * @throws {Error} if a value is a number that is not finite
  *
  * @memberof CSS:applyStyles
  * @alias applyStyles
  * @example
- * applyStyles(document.body, {backgroundColor : red, transition : 'all 200ms'}, true);
+ * applyStyles(dialog, {zIndex : 100, width : 480, 'max-height' : '80vh'});
+ * //=> {'z-index' : '100', width : '480px', 'max-height' : '80vh'}
  *
- * applyStyles(document.querySelector('main'), {'font-family' : 'serif'}, false, true);
- */
-export declare function applyStyles(element: HTMLElement, styles: Record<string, string | number>, crossBrowser?: boolean, returnCssStyleDeclaration?: boolean): Record<string, string | number> | CSSStyleDeclaration;
+ * applyStyles(dialog, {'user-select' : 'none'}, true);
+ * //=> {'-webkit-user-select' : 'none', 'user-select' : 'none'}
+ *
+ * applyStyles(dialog, {width : null, 'max-height' : null});
+ * //=> {}
+ *
+ * applyStyles(dialog, {opacity : 0.5}, false, true).getPropertyValue('opacity');
+ * //=> '0.5'
+ *
+ * applyStyles(dialog, {width : NaN});
+ * //=> throws Error('CSS:applyStyles | value of "width" is no finite number')
+ **/
+export declare function applyStyles(element: HTMLElement | SVGElement, styles: Record<string, string | number | null | undefined>, crossBrowser?: boolean | null, returnCssStyleDeclaration?: boolean | null): Record<string, string> | CSSStyleDeclaration;
 /**
  * @namespace CSS:cssValueToNumber
- */
+ **/
 /**
- * Converts a CSS value to a number without a unit.
+ * Reads the number at the start of a CSS value, dropping its unit, whatever it is.
  *
- * Integers will be returned as integers, float as floats.
+ * Leading whitespace is skipped; everything from the first character that does not belong to the number is ignored,
+ * so `'1.5em'` is 1.5 and `'12px 4px'` is 12. Values that do not start with a number, such as `'auto'` or
+ * `'calc(1px + 2px)'`, give NaN.
  *
- * @param {string|number} value - the CSS value to convert
- * @returns {number|NaN} true number representation of the given value or NaN if the value is not parsable
+ * @param {?(string|number)} value - the CSS value to read
+ * @returns {number} the number, NaN if the value does not start with one
  *
  * @memberof CSS:cssValueToNumber
  * @alias cssValueToNumber
  * @example
- * document.querySelector('main').style.setProperty('width', '99vh');
- * cssValueToNumber(document.querySelector('main').style.getPropertyValue('width'));
+ * cssValueToNumber('99vh');
  * //=> 99
- */
-export declare function cssValueToNumber(value: string | number): number | NaN;
+ *
+ * cssValueToNumber('-0.5rem');
+ * //=> -0.5
+ *
+ * cssValueToNumber('auto');
+ * //=> NaN
+ **/
+export declare function cssValueToNumber(value: (string | number) | null): number;
 /**
  * @namespace CSS:cssUrlValueToUrl
- */
+ **/
 /**
- * Converts a CSS URL value ("url('/foo/bar/baz.jpg')") to a plain URL usable in requests or src attributes.
+ * Reads the first url of a CSS value with `url()` functions, such as a background, to use it in a request or a
+ * `src` attribute.
  *
- * @param {string} urlValue - the URL-value from CSS
- * @param {?string} [baseUrl=null] - if you want to replace the base URL with something else like a relative path,
- *   define the base URL here (has no effect without baseUrlSubstitution)
- * @param {?string} [baseUrlSubstitution=null] - if you want to replace the base URL with something else
- *   like a relative path, define the substitution here (has no effect without baseUrl)
- * @returns {string|Array.<string>|null} the extracted URL (or list of URLs if value contained several) with
- *   substitutions (if defined) or null if no URL values were found
+ * The url may be in double quotes, single quotes or none, with spaces around it, and with CSS escapes, which are
+ * decoded. A `url(` inside another function, such as `image-set()`, counts; one right after a letter, digit or `-`
+ * is part of another name and does not. Empty urls are skipped.
+ *
+ * To change where the url points, give the start to replace as baseUrl and its replacement as baseUrlSubstitution;
+ * the replacement only happens with both, and only where the url starts with baseUrl.
+ *
+ * @param {?string} urlValue - the CSS value to read
+ * @param {?string} [baseUrl=null] - the start of the url to replace, such as `'https://example.com'`
+ * @param {?string} [baseUrlSubstitution=null] - what replaces baseUrl, such as `''` or `'..'`
+ * @returns {?string} the first url, null if the value has none
  *
  * @memberof CSS:cssUrlValueToUrl
  * @alias cssUrlValueToUrl
+ * @see cssUrlValueToUrls
  * @example
- * cssUrlValueToUrl('url("https://foobar.com/test.jpg")', 'https://foobar.com', '..');
- * //=> '../test.jpg'
+ * cssUrlValueToUrl('url("https://example.com/images/hero.jpg") center / cover no-repeat');
+ * //=> 'https://example.com/images/hero.jpg'
  *
- * cssUrlValueToUrl(`url(/foo/bar),
- * url('https://google.de') url("test.jpg"),url(omg.svg)
- * url(http://lol.com)`);
- * //=> ['/foo/bar', 'https://google.com', 'test.jpg', 'omg.svg', 'http://lol.com']
- */
-export declare function cssUrlValueToUrl(urlValue: string, baseUrl?: string | null, baseUrlSubstitution?: string | null): string | Array<string> | null;
+ * cssUrlValueToUrl('url("https://example.com/images/hero.jpg")', 'https://example.com', '..');
+ * //=> '../images/hero.jpg'
+ *
+ * cssUrlValueToUrl('linear-gradient(white, black)');
+ * //=> null
+ **/
+export declare function cssUrlValueToUrl(urlValue: string | null, baseUrl?: string | null, baseUrlSubstitution?: string | null): string | null;
+/**
+ * @namespace CSS:cssUrlValueToUrls
+ **/
+/**
+ * Reads every url of a CSS value with `url()` functions, such as a background with several layers or an
+ * `image-set()`, in the order they appear.
+ *
+ * The urls are read as in `cssUrlValueToUrl`: quoted or not, escapes decoded, empty ones skipped, baseUrl replaced
+ * by baseUrlSubstitution where both are given.
+ *
+ * @param {?string} urlValue - the CSS value to read
+ * @param {?string} [baseUrl=null] - the start of urls to replace, such as `'https://example.com'`
+ * @param {?string} [baseUrlSubstitution=null] - what replaces baseUrl, such as `''` or `'..'`
+ * @returns {Array<string>} the urls, empty if the value has none
+ *
+ * @memberof CSS:cssUrlValueToUrls
+ * @alias cssUrlValueToUrls
+ * @see cssUrlValueToUrl
+ * @example
+ * cssUrlValueToUrls('url(overlay.png), url("https://example.com/images/hero.jpg")');
+ * //=> ['overlay.png', 'https://example.com/images/hero.jpg']
+ *
+ * cssUrlValueToUrls('image-set(url(hero.jpg) 1x, url(hero@2x.jpg) 2x)');
+ * //=> ['hero.jpg', 'hero@2x.jpg']
+ *
+ * cssUrlValueToUrls('none');
+ * //=> []
+ **/
+export declare function cssUrlValueToUrls(urlValue: string | null, baseUrl?: string | null, baseUrlSubstitution?: string | null): Array<string>;
 /**
  * @namespace CSS:remByPx
- */
+ **/
 /**
- * Calculates a rem value based on a given px value.
+ * Converts a pixel value to rem, for a base font size taken from the page or given directly.
  *
- * As a default, this method takes the font-size (supposedly being in px) of the html-container.
- * You can overwrite this behavior by setting initial to a number to use as a base px value or
- * to a string, which then defines a new selector for an element to get the initial font-size from.
- * You can also provide an HTMLElement directly, but keep in mind that the element's font size definition
- * has to be in pixels to make this work.
+ * By default the base is the font size the `html` element is rendered with, which is what rem refers to. Another
+ * base may be a number of pixels, a CSS value in px (`'16px'`), a selector or an element, whose rendered font size
+ * is used. Pass a fixed base where the root font size changes, for example with the viewport: the result is only
+ * right for the size in effect at the moment of the call.
  *
- * In most cases you will have to define the initial value via a constant or a selector to a container
- * with non-changing font-size, since you can never be sure which relative font-size applies atm, even on the first
- * call, after DOM ready, since responsive definitions might already be active, returning a viewport-specific
- * size.
- *
- * @param  {number|string} px - the pixel value to convert to rem
- *   (you can also provide a CSS string value, but we do not check or handle the unit)
- * @param  {number|string|HTMLElement} [initial='html'] - either a pixel value to use as a conversion base,
- *   a selector for an element to get the initial font-size from, or the element itself;
- *   keep in mind that the element's font-size definition has to be in px
- * @returns {string|null} the rem value string to use in a CSS definition or null if the value could not be calculated
- * @throws {Error} if given selector in initial does not return an element
+ * @param {number|string} px - the pixel value to convert; a CSS value is read as a number, whatever its unit
+ * @param {?(number|string|HTMLElement|SVGElement)} [initial='html'] - the base font size: a number of pixels, a CSS
+ *   value, a selector or an element
+ * @returns {?string} the value in rem, null if px is no number or the base is no positive size
+ * @throws {Error} if initial is a string that is neither a number nor a valid selector
+ * @throws {Error} if initial is a selector that finds no element
  *
  * @memberof CSS:remByPx
  * @alias remByPx
@@ -123,7 +173,11 @@ export declare function cssUrlValueToUrl(urlValue: string, baseUrl?: string | nu
  * remByPx(20, 16);
  * //=> '1.25rem'
  *
- * remByPx('100px', 'p.has-base-fontsize');
- */
-export declare function remByPx(px: number | string, initial?: number | string | HTMLElement): string | null;
+ * remByPx('24px', '16px');
+ * //=> '1.5rem'
+ *
+ * remByPx(10, '.missing');
+ * //=> throws Error('CSS:remByPx | selector ".missing" finds no element')
+ **/
+export declare function remByPx(px: number | string, initial?: (number | string | HTMLElement | SVGElement) | null): string | null;
 //# sourceMappingURL=css.d.ts.map
